@@ -1,0 +1,219 @@
+@model chatbot_proje.Models.TicketDashboardViewModel
+@{
+    ViewData["Title"] = "BT Destek Admin Paneli";
+    Layout = null;
+    var categoryLabels = new Dictionary<string, string>
+    {
+        ["internet"] = "Ag / Internet",
+        ["password"] = "Sifre / Hesap",
+        ["software"] = "Yazilim",
+        ["printer"] = "Yazici",
+        ["hardware"] = "Donanim",
+        ["general"] = "Genel"
+    };
+
+    string CategoryLabel(string key) => categoryLabels.GetValueOrDefault(key, key);
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BT Destek Admin Paneli</title>
+    <link rel="stylesheet" href="/css/admin.css?v=@DateTime.UtcNow.Ticks" />
+</head>
+<body>
+    <main class="admin-shell">
+        <aside class="admin-sidebar">
+            <div class="brand">
+                <div class="brand-mark">IT</div>
+                <div>
+                    <p>Service Desk</p>
+                    <h1>Admin Panel</h1>
+                </div>
+            </div>
+
+            <nav class="admin-nav" aria-label="Admin menusu">
+                <a class="active" href="/Tickets">Ticket Dashboard</a>
+                <a href="/">Chatbot Ekrani</a>
+            </nav>
+
+            <form method="post" action="/Admin/Logout" class="logout-form">
+                @Html.AntiForgeryToken()
+                <button type="submit">Guvenli cikis</button>
+            </form>
+
+            <section class="sidebar-note">
+                <strong>Demo hedefi</strong>
+                <span>Bu panel chatbotun actigi talepleri operasyon ekibi gibi izlemek icin tasarlandi.</span>
+            </section>
+
+            <section class="sidebar-note">
+                <strong>Uzman davranisi</strong>
+                <span>Chatbot once sade kontroller onerir, hemen ticket acmaz, denenen adimlari kayda ekler.</span>
+            </section>
+        </aside>
+
+        <section class="admin-content">
+            <header class="admin-header">
+                <div>
+                    <p class="eyebrow">BT Operasyon Merkezi</p>
+                    <h2>Destek Talepleri</h2>
+                    <span>JSON ticket kayitlari uzerinden canli demo ozeti</span>
+                </div>
+                <div class="header-actions">
+                    <a class="primary-link" href="/">Chatbot'a Don</a>
+                    <form method="post" action="/Admin/Logout" class="desktop-logout">
+                        @Html.AntiForgeryToken()
+                        <button type="submit">Cikis</button>
+                    </form>
+                </div>
+            </header>
+
+            <section class="metric-grid" aria-label="Ticket metrikleri">
+                <article class="metric-card">
+                    <span>Toplam Ticket</span>
+                    <strong>@Model.TotalTickets</strong>
+                    <small>Tum kayitli talepler</small>
+                </article>
+                <article class="metric-card">
+                    <span>Acik Talepler</span>
+                    <strong>@Model.OpenTickets</strong>
+                    <small>BT ekibi bekliyor</small>
+                </article>
+                <article class="metric-card">
+                    <span>Yuksek Oncelik</span>
+                    <strong>@Model.HighPriorityTickets</strong>
+                    <small>VPN, ag veya hesap etkisi</small>
+                </article>
+                <article class="metric-card">
+                    <span>Cozulen Talepler</span>
+                    <strong>@Model.ResolvedTickets</strong>
+                    <small>Demo kapanis gostergesi</small>
+                </article>
+            </section>
+
+            <section class="dashboard-grid">
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h3>Kategori Dagilimi</h3>
+                        <span>En sik sorun alanlari</span>
+                    </div>
+                    <div class="breakdown-list">
+                        @if (Model.CategoryBreakdown.Count == 0)
+                        {
+                            <p class="empty">Henuz kategori verisi yok.</p>
+                        }
+                        @foreach (var item in Model.CategoryBreakdown.OrderByDescending(item => item.Value))
+                        {
+                            var percent = Model.TotalTickets == 0 ? 0 : (int)Math.Round((double)item.Value / Model.TotalTickets * 100);
+                            <div class="breakdown-row">
+                                <div>
+                                    <strong>@CategoryLabel(item.Key)</strong>
+                                    <span>@item.Value ticket</span>
+                                </div>
+                                <div class="bar"><span style="width:@percent%"></span></div>
+                            </div>
+                        }
+                    </div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-heading">
+                        <h3>Oncelik Durumu</h3>
+                        <span>Is yuku siniflandirmasi</span>
+                    </div>
+                    <div class="priority-list">
+                        @if (Model.PriorityBreakdown.Count == 0)
+                        {
+                            <p class="empty">Henuz oncelik verisi yok.</p>
+                        }
+                        @foreach (var item in Model.PriorityBreakdown.OrderByDescending(item => item.Value))
+                        {
+                            <div class="priority-row">
+                                <span class="badge @item.Key">@item.Key</span>
+                                <strong>@item.Value</strong>
+                            </div>
+                        }
+                    </div>
+                </article>
+            </section>
+
+            <section class="panel service-policy">
+                <div class="panel-heading">
+                    <h3>Servis Politikasi</h3>
+                    <span>Kurum ici destek hedefleri</span>
+                </div>
+                <div class="policy-grid">
+                    <div>
+                        <strong>30 dk</strong>
+                        <span>Acil ag, VPN veya hesap erisimi</span>
+                    </div>
+                    <div>
+                        <strong>4 saat</strong>
+                        <span>Standart yazilim ve yazici sorunlari</span>
+                    </div>
+                    <div>
+                        <strong>1 is gunu</strong>
+                        <span>Dusuk oncelikli donanim ve bilgi talepleri</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel table-panel">
+                <div class="panel-heading">
+                    <h3>Son Ticketlar</h3>
+                    <span>Chatbot tarafindan uretilen destek talepleri</span>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ticket</th>
+                                <th>Kategori</th>
+                                <th>Oncelik</th>
+                                <th>Durum</th>
+                                <th>Aciklama</th>
+                                <th>Tarih</th>
+                                <th>Islem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.RecentTickets.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="7" class="empty-cell">Henuz ticket olusmadi. Chatbot uzerinden cozulmeyen bir senaryo deneyin.</td>
+                                </tr>
+                            }
+                            @foreach (var ticket in Model.RecentTickets)
+                            {
+                                <tr>
+                                    <td><strong>@ticket.Id</strong></td>
+                                    <td>@CategoryLabel(ticket.Category)</td>
+                                    <td><span class="badge @ticket.Severity">@ticket.Severity</span></td>
+                                    <td><span class="status @ticket.Status">@ticket.Status</span></td>
+                                    <td>@ticket.UserDescription</td>
+                                    <td>@ticket.CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td>
+                                        <form method="post" action="/Tickets/Status" class="status-form">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@ticket.Id" />
+                                            <select name="status" aria-label="@ticket.Id durumunu degistir">
+                                                <option value="open" selected="@(ticket.Status == "open")">Acik</option>
+                                                <option value="in_progress" selected="@(ticket.Status == "in_progress")">Islemde</option>
+                                                <option value="resolved" selected="@(ticket.Status == "resolved")">Cozuldu</option>
+                                            </select>
+                                            <button type="submit">Guncelle</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+    </main>
+</body>
+</html>

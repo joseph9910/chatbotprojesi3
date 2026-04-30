@@ -1,80 +1,129 @@
-// ===== BT Destek Chatbot - Frontend Logic =====
-// 10+ Yıl Deneyimli BT Destek Uzmanı Davranışı
-
 const chatMessages = document.getElementById('chatMessages');
 const typingIndicator = document.getElementById('typingIndicator');
-const chatInputArea = document.getElementById('chatInputArea');
 const userInput = document.getElementById('userInput');
 const btnSend = document.getElementById('btnSend');
 const btnReset = document.getElementById('btnReset');
+const inputHint = document.getElementById('inputHint');
+const appTitle = document.getElementById('appTitle');
+const chatTitle = document.getElementById('chatTitle');
+const statusText = document.getElementById('statusText');
+const sessionSummary = document.getElementById('sessionSummary');
+const languageButtons = document.querySelectorAll('.segment[data-lang]');
 
 let currentInputType = null;
+let isInputMode = false;
 let isProcessing = false;
-let isInputMode = false; // Track if we're in a specific input mode
+let currentLanguage = 'tr';
 
-// ===== INIT =====
+const labels = {
+    tr: {
+        title: 'BT Destek Asistani',
+        status: 'Cevrimici - yanit vermeye hazir',
+        placeholder: 'Sorununuzu buraya yazabilirsiniz...',
+        hint: 'Sorununuzu kendi cumlelerinizle yazabilir veya kategori secebilirsiniz.',
+        summary: 'Size nasil yardimci olabiliriz?',
+        connectionError: 'Baglanti hatasi olustu. Lutfen tekrar deneyin.',
+        typingName: 'BT'
+    },
+    en: {
+        title: 'IT Support Assistant',
+        status: 'Online - ready to respond',
+        placeholder: 'Describe your issue here...',
+        hint: 'Describe the issue in your own words or choose a category.',
+        summary: 'How can we help you?',
+        connectionError: 'Connection error. Please try again.',
+        typingName: 'IT'
+    }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
-    loadWelcome();
     btnSend.addEventListener('click', sendMessage);
-    userInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
+    btnReset.addEventListener('click', resetChat);
+    userInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
             sendMessage();
         }
     });
-    btnReset.addEventListener('click', resetChat);
 
-    // Input area is always visible
-    showInput('Sorununuzu buraya yazabilirsiniz...');
+    languageButtons.forEach((button) => {
+        button.addEventListener('click', () => changeLanguage(button.dataset.lang));
+    });
+
+    applyStaticLabels();
+    loadWelcome();
 });
 
-// ===== API CALLS =====
 async function loadWelcome() {
     showTyping();
     try {
-        const res = await fetch('/api/chat/welcome');
-        const messages = await res.json();
+        const response = await fetch(`/api/chat/welcome?language=${currentLanguage}`);
+        const messages = await response.json();
         hideTyping();
         await displayMessages(messages, true);
-    } catch (err) {
+    } catch {
         hideTyping();
-        addBotMessage('Bağlantı hatası oluştu. Lütfen sayfayı yenileyin.');
+        addBotMessage(labels[currentLanguage].connectionError, 'status');
     }
 }
 
-async function selectOption(value) {
+async function changeLanguage(language) {
+    if (isProcessing || language === currentLanguage) return;
+    currentLanguage = language;
+    applyStaticLabels();
+    chatMessages.innerHTML = '';
+    currentInputType = null;
+    isInputMode = false;
+
+    try {
+        const response = await fetch('/api/chat/language', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ language })
+        });
+        const data = await response.json();
+        if (data.title) {
+            appTitle.textContent = data.title;
+            chatTitle.textContent = data.title;
+            statusText.textContent = data.status;
+            userInput.placeholder = data.placeholder;
+            inputHint.textContent = data.hint;
+        }
+        await displayMessages(data.welcome, true);
+    } catch {
+        addBotMessage(labels[currentLanguage].connectionError, 'status');
+    }
+}
+
+async function selectOption(value, button) {
     if (isProcessing) return;
     isProcessing = true;
 
-    // Disable all option buttons
-    document.querySelectorAll('.option-btn:not(.disabled)').forEach(btn => {
-        btn.classList.add('disabled');
+    document.querySelectorAll('.option-btn:not(.disabled)').forEach((option) => {
+        option.classList.add('disabled');
     });
 
-    // Show user's selection as a message
-    const clickedBtn = event?.target?.closest('.option-btn');
-    if (clickedBtn) {
-        addUserMessage(clickedBtn.textContent.trim());
+    if (button) {
+        addUserMessage(button.textContent.trim());
     }
 
     showTyping();
-    isInputMode = false;
-    currentInputType = null;
-    resetInputPlaceholder();
+    resetInputMode();
 
     try {
-        const res = await fetch('/api/chat/select', {
+        const response = await fetch('/api/chat/select', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ optionValue: value })
+            body: JSON.stringify({ optionValue: value, language: currentLanguage })
         });
-        const messages = await res.json();
+        const messages = await response.json();
         hideTyping();
         await displayMessages(messages);
-    } catch (err) {
+    } catch {
         hideTyping();
-        addBotMessage('Bir hata oluştu. Lütfen tekrar deneyin.');
+        addBotMessage(labels[currentLanguage].connectionError, 'status');
     }
+
     isProcessing = false;
 }
 
@@ -88,101 +137,91 @@ async function sendMessage() {
     showTyping();
 
     try {
-        const endpoint = isInputMode ? '/api/chat/message' : '/api/chat/message';
-        const payload = isInputMode
-            ? { message: text, optionValue: currentInputType }
-            : { message: text, optionValue: 'free_text' };
-
-        const res = await fetch(endpoint, {
+        const response = await fetch('/api/chat/message', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({
+                message: text,
+                optionValue: isInputMode ? currentInputType : 'free_text',
+                language: currentLanguage
+            })
         });
-        const messages = await res.json();
+        const messages = await response.json();
         hideTyping();
         await displayMessages(messages);
-
-        // Reset input mode after processing
-        if (isInputMode) {
-            isInputMode = false;
-            currentInputType = null;
-            resetInputPlaceholder();
-        }
-    } catch (err) {
+        resetInputMode();
+    } catch {
         hideTyping();
-        addBotMessage('Bir hata oluştu. Lütfen tekrar deneyin.');
+        addBotMessage(labels[currentLanguage].connectionError, 'status');
     }
+
     isProcessing = false;
 }
 
 async function resetChat() {
+    if (isProcessing) return;
     chatMessages.innerHTML = '';
-    currentInputType = null;
-    isProcessing = false;
-    isInputMode = false;
-    resetInputPlaceholder();
+    resetInputMode();
+    sessionSummary.textContent = labels[currentLanguage].summary;
     await loadWelcome();
 }
 
-// ===== MESSAGE DISPLAY =====
-async function displayMessages(messages, isCategory = false) {
-    for (let i = 0; i < messages.length; i++) {
-        const msg = messages[i];
-        if (i > 0) await delay(600);
-
-        const wrapper = document.createElement('div');
-        wrapper.className = 'message bot';
-
-        const avatar = document.createElement('div');
-        avatar.className = 'bot-avatar-small';
-        avatar.textContent = '🤖';
-        wrapper.appendChild(avatar);
-
-        const content = document.createElement('div');
-
-        // Bubble with formatted text
-        const bubble = document.createElement('div');
-        bubble.className = 'bubble';
-        bubble.innerHTML = formatText(msg.text);
-        content.appendChild(bubble);
-
-        // Add timestamp
-        const time = document.createElement('div');
-        time.className = 'msg-time';
-        time.textContent = getTimeString();
-        content.appendChild(time);
-
-        // Options buttons
-        if (msg.options && msg.options.length > 0) {
-            const optContainer = document.createElement('div');
-            optContainer.className = 'options-container';
-
-            msg.options.forEach(opt => {
-                const btn = document.createElement('button');
-                btn.className = 'option-btn' + (isCategory ? ' category-btn' : '');
-                btn.textContent = opt.text;
-                btn.onclick = (e) => selectOption(opt.value);
-                optContainer.appendChild(btn);
-            });
-
-            content.appendChild(optContainer);
-        }
-
-        // Input request - switch to input mode
-        if (msg.isInput) {
-            isInputMode = true;
-            currentInputType = msg.inputType;
-            userInput.placeholder = msg.inputPlaceholder || 'Cevabınızı buraya yazın...';
-            userInput.focus();
-
-            // Add a visual hint
-            chatInputArea.classList.add('input-active');
-        }
-
-        wrapper.appendChild(content);
-        chatMessages.appendChild(wrapper);
-        scrollToBottom();
+async function displayMessages(messages, firstOptionsAreCategories = false) {
+    for (let index = 0; index < messages.length; index++) {
+        if (index > 0) await delay(260);
+        addBotMessageObject(messages[index], firstOptionsAreCategories && index === 0);
     }
+}
+
+function addBotMessageObject(message, categoryOptions) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message bot';
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = labels[currentLanguage].typingName;
+    wrapper.appendChild(avatar);
+
+    const content = document.createElement('div');
+    const bubble = document.createElement('div');
+    bubble.className = `bubble ${message.messageType || 'text'}`;
+    bubble.innerHTML = formatText(message.text || '');
+    content.appendChild(bubble);
+
+    if (message.ticket) {
+        content.appendChild(createTicketCard(message.ticket));
+    }
+
+    if (message.options && message.options.length > 0) {
+        const options = document.createElement('div');
+        options.className = 'options-container';
+        message.options.forEach((option) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `option-btn ${categoryOptions ? 'category' : ''}`;
+            button.textContent = option.text;
+            button.addEventListener('click', () => selectOption(option.value, button));
+            options.appendChild(button);
+        });
+        content.appendChild(options);
+    }
+
+    if (message.isInput) {
+        isInputMode = true;
+        currentInputType = message.inputType;
+        userInput.placeholder = message.inputPlaceholder || labels[currentLanguage].placeholder;
+        userInput.focus();
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'message-meta';
+    meta.textContent = new Date().toLocaleTimeString(currentLanguage === 'en' ? 'en-US' : 'tr-TR', { hour: '2-digit', minute: '2-digit' });
+    content.appendChild(meta);
+
+    wrapper.appendChild(content);
+    chatMessages.appendChild(wrapper);
+    updateSessionSummary(message);
+    scrollToBottom();
 }
 
 function addUserMessage(text) {
@@ -194,83 +233,89 @@ function addUserMessage(text) {
     bubble.className = 'bubble';
     bubble.textContent = text;
     content.appendChild(bubble);
-
-    const time = document.createElement('div');
-    time.className = 'msg-time';
-    time.textContent = getTimeString();
-    content.appendChild(time);
-
     wrapper.appendChild(content);
     chatMessages.appendChild(wrapper);
     scrollToBottom();
 }
 
-function addBotMessage(text) {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'message bot';
-
-    const avatar = document.createElement('div');
-    avatar.className = 'bot-avatar-small';
-    avatar.textContent = '🤖';
-    wrapper.appendChild(avatar);
-
-    const content = document.createElement('div');
-    const bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    bubble.innerHTML = formatText(text);
-    content.appendChild(bubble);
-
-    wrapper.appendChild(content);
-    chatMessages.appendChild(wrapper);
-    scrollToBottom();
+function addBotMessage(text, type) {
+    addBotMessageObject({ text, messageType: type || 'text', isBot: true }, false);
 }
 
-// ===== HELPERS =====
+function createTicketCard(ticket) {
+    const card = document.createElement('div');
+    card.className = 'ticket-card';
+    const rows = [
+        ['ID', ticket.id],
+        [currentLanguage === 'en' ? 'Category' : 'Kategori', ticket.category],
+        [currentLanguage === 'en' ? 'Priority' : 'Oncelik', ticket.severity],
+        [currentLanguage === 'en' ? 'Status' : 'Durum', ticket.status]
+    ];
+
+    rows.forEach(([label, value]) => {
+        const row = document.createElement('div');
+        row.innerHTML = `<span>${escapeHtml(label)}</span><strong>${escapeHtml(value || '-')}</strong>`;
+        card.appendChild(row);
+    });
+    return card;
+}
+
+function updateSessionSummary(message) {
+    if (message.category) {
+        sessionSummary.textContent = `${message.category} / ${message.messageType || 'message'}`;
+    }
+}
+
+function applyStaticLabels() {
+    const text = labels[currentLanguage];
+    appTitle.textContent = text.title;
+    chatTitle.textContent = text.title;
+    statusText.textContent = text.status;
+    userInput.placeholder = text.placeholder;
+    inputHint.textContent = text.hint;
+    sessionSummary.textContent = text.summary;
+    document.documentElement.lang = currentLanguage;
+    languageButtons.forEach((button) => button.classList.toggle('active', button.dataset.lang === currentLanguage));
+}
+
+function resetInputMode() {
+    isInputMode = false;
+    currentInputType = null;
+    userInput.placeholder = labels[currentLanguage].placeholder;
+}
+
 function formatText(text) {
-    if (!text) return '';
-    // Bold: **text**
-    text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    // Links: [text](url)
-    text = text.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-    // Inline code: `text`
-    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
-    // Code blocks: ```text```
-    text = text.replace(/```([\s\S]*?)```/g, '<code>$1</code>');
-    // Line breaks
-    text = text.replace(/\n/g, '<br>');
-    return text;
+    let safe = escapeHtml(text);
+    safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+    safe = safe.replace(/\n/g, '<br>');
+    return safe;
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
 
 function showTyping() {
-    typingIndicator.style.display = 'flex';
+    typingIndicator.hidden = false;
     scrollToBottom();
 }
 
 function hideTyping() {
-    typingIndicator.style.display = 'none';
-}
-
-function showInput(placeholder) {
-    chatInputArea.style.display = 'block';
-    userInput.placeholder = placeholder || 'Sorununuzu buraya yazabilirsiniz...';
-}
-
-function resetInputPlaceholder() {
-    userInput.placeholder = 'Sorununuzu buraya yazabilirsiniz...';
-    chatInputArea.classList.remove('input-active');
+    typingIndicator.hidden = true;
 }
 
 function scrollToBottom() {
-    setTimeout(() => {
+    requestAnimationFrame(() => {
         chatMessages.scrollTop = chatMessages.scrollHeight;
-    }, 50);
-}
-
-function getTimeString() {
-    const now = new Date();
-    return now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    });
 }
 
 function delay(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
 }

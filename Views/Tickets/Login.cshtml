@@ -1,0 +1,54 @@
+@{
+    ViewData["Title"] = "Admin Girisi";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Girisi</title>
+    <link rel="stylesheet" href="/css/admin.css?v=@DateTime.UtcNow.Ticks" />
+</head>
+<body class="login-body">
+    <main class="login-shell">
+        <section class="login-copy">
+            <p class="eyebrow">BT Operasyon Merkezi</p>
+            <h1>Yetkili destek paneli</h1>
+            <p>Ticket listesi, durum guncelleme ve demo operasyon metrikleri bu alanda tutulur.</p>
+        </section>
+
+        <section class="login-card">
+            <div class="brand login-brand">
+                <div class="brand-mark">IT</div>
+                <div>
+                    <p>Service Desk</p>
+                    <h1>Admin Girisi</h1>
+                </div>
+            </div>
+
+            <p class="login-note">Ticket dashboard ve durum yonetimi sadece yetkili BT personeli icindir.</p>
+
+            @if (ViewData["Error"] is not null)
+            {
+                <div class="login-error">@ViewData["Error"]</div>
+            }
+
+            <form method="post" action="/Admin/Login" class="login-form">
+                @Html.AntiForgeryToken()
+                <label>
+                    Kullanici adi
+                    <input name="username" autocomplete="username" required />
+                </label>
+                <label>
+                    Sifre
+                    <input name="password" type="password" autocomplete="current-password" required />
+                </label>
+                <button type="submit">Admin Paneline Gir</button>
+            </form>
+
+            <a class="back-link" href="/">Kullanici ekranina don</a>
+        </section>
+    </main>
+</body>
+</html>

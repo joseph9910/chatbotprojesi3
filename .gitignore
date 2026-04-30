@@ -9,3 +9,5 @@
 appsettings.Development.json
 node_modules/
 .DS_Store
+server.*.log
+App_Data/tickets.json

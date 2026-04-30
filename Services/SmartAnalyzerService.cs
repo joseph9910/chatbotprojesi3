@@ -4,396 +4,278 @@ namespace chatbot_proje.Services
 {
     public static class SmartAnalyzerService
     {
-        /// <summary>
-        /// Analyzes free-text user input and returns appropriate troubleshooting messages.
-        /// Acts like a 10+ year experienced IT support specialist.
-        /// </summary>
-        public static List<ChatMessage> AnalyzeUserMessage(string message, ChatSession session)
+        public static List<ChatMessage> AnalyzeUserMessage(string message, ChatSession session, string? aiInsight = null)
         {
-            string lower = message.ToLower().Trim();
+            session.LastIssueSummary = message.Trim();
+            var (category, subIssue, confidence) = DetectIssue(message);
 
-            // Detect category
-            var (category, subIssue, confidence) = DetectIssue(lower);
+            if (!string.IsNullOrWhiteSpace(aiInsight) && IsComplexIssue(message))
+            {
+                session.SelectedCategory = category == "general" ? "software" : category;
+                session.LastSolutionCategory = session.SelectedCategory;
+                return AiSolution(aiInsight, session);
+            }
 
             if (confidence < 0.3)
             {
-                // Not enough info - ask clarifying questions (never give up!)
-                return AskForDetails(lower);
+                return AskForDetails(session.Language, aiInsight);
             }
 
-            // Route to the appropriate category
             session.SelectedCategory = category;
             session.LastSolutionCategory = category;
 
-            // If we detected a specific sub-issue, go directly there
-            if (!string.IsNullOrEmpty(subIssue))
+            var messages = new List<ChatMessage>();
+            if (!string.IsNullOrWhiteSpace(aiInsight))
             {
-                session.CurrentNodeId = subIssue;
-                return TroubleshootingEngine.ProcessResponse(subIssue, session);
+                messages.Add(new ChatMessage
+                {
+                    Text = aiInsight,
+                    IsBot = true,
+                    MessageType = "status",
+                    Category = category
+                });
             }
 
-            // Otherwise start the category flow
-            return TroubleshootingEngine.ProcessCategory(category, session);
+            messages.AddRange(!string.IsNullOrEmpty(subIssue)
+                ? TroubleshootingEngine.ProcessResponse(subIssue, session)
+                : TroubleshootingEngine.ProcessCategory(category, session));
+
+            return messages;
+        }
+
+        private static List<ChatMessage> AiSolution(string aiInsight, ChatSession session)
+        {
+            var en = session.Language == "en";
+            session.TriedSolutions.Add(en ? "AI-assisted triage" : "AI destekli ön analiz");
+
+            return new List<ChatMessage>
+            {
+                new()
+                {
+                    Text = aiInsight.Trim(),
+                    IsBot = true,
+                    MessageType = "solution",
+                    Category = session.SelectedCategory,
+                    Severity = session.SelectedCategory is "internet" or "password" ? "high" : "medium",
+                    SuggestedActions = new List<string> { en ? "AI-assisted triage" : "AI destekli ön analiz" }
+                },
+                new()
+                {
+                    Text = en
+                        ? "Try these steps and tell me the result. Did it fix the issue?"
+                        : "Bu adımları deneyip sonucu bana bildirin. Sorun düzeldi mi?",
+                    IsBot = true,
+                    MessageType = "question",
+                    Category = session.SelectedCategory,
+                    Options = new List<ChatOption>
+                    {
+                        new() { Text = en ? "Yes, resolved" : "Evet, çözüldü", Value = "solved_yes", Icon = "check" },
+                        new() { Text = en ? "No, keep going" : "Hayır, devam edelim", Value = "solved_no", Icon = "tools" },
+                        new() { Text = en ? "Main menu" : "Ana menü", Value = "reset", Icon = "home" }
+                    }
+                }
+            };
+        }
+
+        public static List<ChatMessage> GetAlternativeSolution(ChatSession session)
+        {
+            session.AttemptCount++;
+            var en = session.Language == "en";
+            var category = session.LastSolutionCategory ?? session.SelectedCategory ?? "general";
+            var categoryName = TroubleshootingEngine.CategoryName(category, session.Language);
+
+            if (session.AttemptCount == 1)
+            {
+                var title = en ? "Let's try a second simple check" : "İkinci basit kontrolü deneyelim";
+                session.TriedSolutions.Add(title);
+                return AlternativeSolution(session, category, title, GetSecondStep(category, en));
+            }
+
+            if (session.AttemptCount == 2)
+            {
+                var title = en ? "One more deeper check" : "Biraz daha detaylı bakalım";
+                session.TriedSolutions.Add(title);
+                return AlternativeSolution(session, category, title, GetThirdStep(category, en));
+            }
+
+            session.TriedSolutions.Add(en ? "Ticket recommended after retry" : "Tekrar denemelerden sonra ticket önerildi");
+            return new List<ChatMessage>
+            {
+                new ChatMessage
+                {
+                    Text = en
+                        ? $"We tried a few safe checks for {categoryName}. At this point, a support ticket is the right next step. I will include the issue summary and the steps already tried."
+                        : $"{categoryName} için birkaç güvenli kontrol denedik. Bu noktada destek talebi açmak doğru adım. Sorun özetini ve denenen adımları talebe ekleyeceğim.",
+                    IsBot = true,
+                    MessageType = "ticket",
+                    Category = category,
+                    Severity = category is "internet" or "password" ? "high" : "medium",
+                    Options = new List<ChatOption>
+                    {
+                        new() { Text = en ? "Create support ticket" : "Destek talebi oluştur", Value = "create_ticket", Icon = "ticket" },
+                        new() { Text = en ? "Main menu" : "Ana menü", Value = "reset", Icon = "home" }
+                    }
+                }
+            };
+        }
+
+        private static List<ChatMessage> AlternativeSolution(ChatSession session, string category, string title, string body)
+        {
+            var en = session.Language == "en";
+            return new List<ChatMessage>
+            {
+                new()
+                {
+                    Text = $"**{title}**\n\n{body}",
+                    IsBot = true,
+                    MessageType = "solution",
+                    Category = category,
+                    Severity = category is "internet" or "password" ? "high" : "medium",
+                    SuggestedActions = new List<string> { title }
+                },
+                new()
+                {
+                    Text = en
+                        ? "Try this and tell me the result. Did it fix the issue?"
+                        : "Bunu deneyip sonucu bana bildirin. Sorun düzeldi mi?",
+                    IsBot = true,
+                    MessageType = "question",
+                    Category = category,
+                    Options = new List<ChatOption>
+                    {
+                        new() { Text = en ? "Yes, resolved" : "Evet, çözüldü", Value = "solved_yes", Icon = "check" },
+                        new() { Text = en ? "No, keep going" : "Hayır, devam edelim", Value = "solved_no", Icon = "tools" },
+                        new() { Text = en ? "Main menu" : "Ana menü", Value = "reset", Icon = "home" }
+                    }
+                }
+            };
+        }
+
+        private static string GetSecondStep(string category, bool en)
+        {
+            return category switch
+            {
+                "printer" => en
+                    ? "Turn the printer off, unplug it for 60 seconds, restart the computer, then add the printer again from Windows printer settings."
+                    : "Yazıcıyı kapatın, fişini 60 saniye çıkarın, bilgisayarı yeniden başlatın ve yazıcıyı Windows yazıcı ayarlarından tekrar ekleyin.",
+                "internet" => en
+                    ? "Restart Wi-Fi or unplug/replug the network cable. Then open Command Prompt and run `ipconfig /flushdns`. After that, try the company portal again."
+                    : "Wi-Fi'yi kapatıp açın veya ağ kablosunu çıkarıp takın. Sonra Komut İstemi'nde `ipconfig /flushdns` çalıştırın ve şirket portalını tekrar deneyin.",
+                "password" => en
+                    ? "Check Caps Lock, keyboard language, and Num Lock. If possible, type the password once in Notepad to confirm the keys are correct, then try again."
+                    : "Caps Lock, klavye dili ve Num Lock durumunu kontrol edin. Mümkünse şifreyi önce Not Defteri'nde yazıp tuşların doğru çalıştığını görün, sonra tekrar deneyin.",
+                "software" => en
+                    ? "Close the app completely from Task Manager, reopen it, and test once in a different browser or the web version if it exists."
+                    : "Uygulamayı Görev Yöneticisi'nden tamamen kapatın, yeniden açın ve varsa web sürümünde ya da farklı tarayıcıda bir kez deneyin.",
+                "hardware" => en
+                    ? "Disconnect extra USB devices, restart the computer, and test only the affected device. This helps us see whether another device is causing the issue."
+                    : "Ek USB cihazlarını çıkarın, bilgisayarı yeniden başlatın ve sadece sorunlu cihazı test edin. Böylece başka bir cihazın etkileyip etkilemediğini anlarız.",
+                _ => en
+                    ? "Restart the computer once, reopen only the needed app, and try the same action again."
+                    : "Bilgisayarı bir kez yeniden başlatın, sadece gerekli uygulamayı açın ve aynı işlemi tekrar deneyin."
+            };
+        }
+
+        private static string GetThirdStep(string category, bool en)
+        {
+            return category switch
+            {
+                "printer" => en
+                    ? "Remove the printer from Windows, restart the Print Spooler service, then add the printer again. If you know the printer IP, add it by IP."
+                    : "Yazıcıyı Windows'tan kaldırın, Print Spooler hizmetini yeniden başlatın ve yazıcıyı tekrar ekleyin. Yazıcı IP adresini biliyorsanız IP ile ekleyin.",
+                "internet" => en
+                    ? "Try one different network if available, such as mobile hotspot. If the issue disappears there, the office/home network is likely the source."
+                    : "Mümkünse farklı bir ağ deneyin, örneğin mobil hotspot. Sorun orada yoksa kaynak büyük ihtimalle ofis/ev ağıdır.",
+                "password" => en
+                    ? "Use the password reset page or ask a colleague to confirm whether the same system opens for them. This tells us if it is your account or the service."
+                    : "Şifre sıfırlama sayfasını deneyin veya aynı sistemin bir iş arkadaşınızda açılıp açılmadığını kontrol edin. Böylece hesabınız mı servis mi anlarız.",
+                "software" => en
+                    ? "Restart the app in safe mode if it supports it, disable recent add-ins, and note the exact error message and time."
+                    : "Uygulama destekliyorsa güvenli modda açın, son eklentileri kapatın ve hata mesajı ile saatini not alın.",
+                "hardware" => en
+                    ? "Test the device on another computer if possible. If it fails there too, the device may need replacement."
+                    : "Mümkünse cihazı başka bir bilgisayarda deneyin. Orada da çalışmıyorsa cihaz değişimi gerekebilir.",
+                _ => en
+                    ? "Check whether the issue happens for another user or another device. This helps narrow down the cause."
+                    : "Sorunun başka kullanıcıda veya başka cihazda olup olmadığını kontrol edin. Bu, kaynağı daraltmamıza yardım eder."
+            };
         }
 
         private static (string category, string? subIssue, double confidence) DetectIssue(string text)
         {
-            // === YAZICI ===
-            if (ContainsAny(text, "yazıcı", "printer", "yazdır", "baskı", "toner", "kartuş", "mürekkep", "kağıt sıkış", "print"))
+            var lower = text.ToLowerInvariant();
+
+            if (ContainsAny(lower, "printer", "yazıcı", "yazdir", "yazdır", "toner", "kartuş", "baskı"))
             {
-                string? sub = null;
-                if (ContainsAny(text, "açılmıyor", "güç", "ışık yanmıyor", "çalışmıyor"))
-                    sub = "printer_power_no";
-                else if (ContainsAny(text, "wifi", "kablosuz", "wireless"))
-                    sub = "printer_conn_wifi";
-                else if (ContainsAny(text, "usb", "kablo"))
-                    sub = "printer_conn_usb";
-                else if (ContainsAny(text, "sıkış", "jam"))
-                    sub = "printer_jam_yes";
-                else if (ContainsAny(text, "kuyruk", "queue", "bekliyor"))
-                    sub = "printer_queue_yes";
-                return ("printer", sub, 0.9);
+                if (ContainsAny(lower, "wifi", "kablosuz")) return ("printer", "printer_conn_wifi", 0.9);
+                if (ContainsAny(lower, "usb", "kablo")) return ("printer", "printer_conn_usb", 0.9);
+                return ("printer", null, 0.8);
             }
 
-            // === İNTERNET ===
-            if (ContainsAny(text, "internet", "wifi", "ağ", "bağlantı", "net", "web", "site açılmıyor",
-                "yavaş", "kopuyor", "bağlanamıyorum", "ethernet", "modem", "router"))
+            if (ContainsAny(lower, "internet", "wifi", "ağ", "network", "vpn", "ethernet", "bağlantı", "kopuyor"))
             {
-                string? sub = null;
-                if (ContainsAny(text, "yavaş", "slow", "ağır"))
-                    sub = "internet_slow";
-                else if (ContainsAny(text, "kopuyor", "kesiliyor", "aralıklı"))
-                    sub = "internet_intermittent";
-                else if (ContainsAny(text, "site açılmıyor", "engel", "blok"))
-                    sub = "internet_blocked";
-                else if (ContainsAny(text, "wifi", "kablosuz"))
-                    sub = "internet_wifi";
-                else if (ContainsAny(text, "kablo", "ethernet"))
-                    sub = "internet_eth";
-                return ("internet", sub, 0.9);
+                if (ContainsAny(lower, "vpn")) return ("internet", "internet_vpn", 0.9);
+                if (ContainsAny(lower, "ethernet", "kablo")) return ("internet", "internet_eth", 0.9);
+                if (ContainsAny(lower, "wifi", "kablosuz")) return ("internet", "internet_wifi", 0.9);
+                return ("internet", null, 0.8);
             }
 
-            // === ŞİFRE ===
-            if (ContainsAny(text, "şifre", "parola", "password", "oturum", "giriş yapamıyorum",
-                "login", "kilitlendi", "hesap", "şifremi unuttum"))
+            if (ContainsAny(lower, "şifre", "parola", "password", "login", "oturum", "hesap", "account"))
             {
-                string? sub = null;
-                if (ContainsAny(text, "windows", "bilgisayar giriş", "oturum aç"))
-                    sub = "password_windows";
-                else if (ContainsAny(text, "mail", "outlook", "e-posta", "eposta"))
-                    sub = "password_email";
-                else if (ContainsAny(text, "vpn"))
-                    sub = "password_vpn";
-                else if (ContainsAny(text, "unuttum", "hatırlamıyorum", "sıfırla"))
-                    sub = "password_forgot";
-                return ("password", sub, 0.85);
+                if (ContainsAny(lower, "outlook", "mail", "e-posta", "eposta")) return ("password", "password_email", 0.9);
+                if (ContainsAny(lower, "vpn")) return ("password", "password_vpn", 0.9);
+                return ("password", null, 0.8);
             }
 
-            // === YAZILIM ===
-            if (ContainsAny(text, "hata", "error", "çöküyor", "crash", "donuyor", "açılmıyor",
-                "uygulama", "program", "yazılım", "office", "word", "excel", "outlook",
-                "güncelleme", "update", "kurulum", "install", "yükle"))
+            if (ContainsAny(lower, "outlook", "office", "word", "excel", "uygulama", "program", "software", "error", "hata", "çök"))
             {
-                string? sub = null;
-                if (ContainsAny(text, "office", "word", "excel", "powerpoint"))
-                    sub = "software_office";
-                else if (ContainsAny(text, "outlook", "mail"))
-                    sub = "software_outlook";
-                else if (ContainsAny(text, "tarayıcı", "chrome", "firefox", "edge", "browser"))
-                    sub = "software_browser";
-                else if (ContainsAny(text, "yavaş", "slow", "ağır", "kasıyor"))
-                    sub = "software_slow";
-                else if (ContainsAny(text, "güncelleme", "update"))
-                    sub = "software_update";
-                else if (ContainsAny(text, "kurulum", "install", "yükle"))
-                    sub = "software_install";
-                return ("software", sub, 0.8);
+                if (ContainsAny(lower, "outlook")) return ("software", "software_outlook", 0.9);
+                if (ContainsAny(lower, "office", "word", "excel")) return ("software", "software_office", 0.9);
+                return ("software", null, 0.8);
             }
 
-            // === DONANIM ===
-            if (ContainsAny(text, "ekran", "monitör", "klavye", "mouse", "fare", "ses",
-                "hoparlör", "mikrofon", "batarya", "şarj", "pil", "disk", "hard disk",
-                "ssd", "mavi ekran", "bsod", "açılmıyor", "kapanıyor", "fan"))
+            if (ContainsAny(lower, "ekran", "monitor", "klavye", "mouse", "batarya", "şarj", "hardware", "donanım"))
             {
-                string? sub = null;
-                if (ContainsAny(text, "mavi ekran", "bsod", "blue screen"))
-                    sub = "hardware_bsod";
-                else if (ContainsAny(text, "ekran", "monitör", "görüntü"))
-                    sub = "hardware_display";
-                else if (ContainsAny(text, "klavye", "mouse", "fare", "touchpad"))
-                    sub = "hardware_input";
-                else if (ContainsAny(text, "ses", "hoparlör", "mikrofon", "kulaklık"))
-                    sub = "hardware_audio";
-                else if (ContainsAny(text, "batarya", "şarj", "pil"))
-                    sub = "hardware_battery";
-                else if (ContainsAny(text, "disk", "hard disk", "ssd", "depolama", "yer kalmadı"))
-                    sub = "hardware_disk";
-                else if (ContainsAny(text, "açılmıyor", "kapanıyor", "fan"))
-                    sub = "hardware_noboot";
-                return ("hardware", sub, 0.8);
+                if (ContainsAny(lower, "ekran", "monitor")) return ("hardware", "hardware_display", 0.9);
+                if (ContainsAny(lower, "klavye", "mouse")) return ("hardware", "hardware_input", 0.9);
+                if (ContainsAny(lower, "batarya", "şarj")) return ("hardware", "hardware_power", 0.9);
+                return ("hardware", null, 0.8);
             }
 
-            // Low confidence - need more info
-            if (ContainsAny(text, "sorun", "problem", "çalışmıyor", "bozuk", "arıza", "yardım"))
-            {
-                return ("unknown", null, 0.2);
-            }
-
-            return ("unknown", null, 0.1);
+            return ("general", null, ContainsAny(lower, "sorun", "problem", "issue") ? 0.2 : 0.1);
         }
 
-        private static List<ChatMessage> AskForDetails(string text)
+        private static List<ChatMessage> AskForDetails(string language, string? aiInsight)
         {
-            return new List<ChatMessage>
+            var en = language == "en";
+            var messages = new List<ChatMessage>();
+            if (!string.IsNullOrWhiteSpace(aiInsight))
             {
-                new ChatMessage
-                {
-                    Text = "Anlıyorum, size yardımcı olmak istiyorum! 🤝\n\n" +
-                           "Sorununuzu daha iyi anlayabilmem için birkaç bilgiye ihtiyacım var:\n\n" +
-                           "1. **Hangi cihazda** sorun yaşıyorsunuz? (bilgisayar, yazıcı, telefon)\n" +
-                           "2. **Ne zaman başladı** bu sorun?\n" +
-                           "3. **Ekranda bir hata mesajı** görüyor musunuz?\n\n" +
-                           "Ya da aşağıdaki kategorilerden birini seçebilirsiniz:",
-                    IsBot = true,
-                    Options = new List<ChatOption>
-                    {
-                        new() { Text = "🖨️ Yazıcı Problemleri", Value = "printer" },
-                        new() { Text = "🌐 İnternet Sorunları", Value = "internet" },
-                        new() { Text = "🔑 Şifre Problemleri", Value = "password" },
-                        new() { Text = "💻 Yazılım Hataları", Value = "software" },
-                        new() { Text = "🔧 Donanım Problemleri", Value = "hardware" }
-                    }
-                }
-            };
-        }
-
-        /// <summary>
-        /// Returns alternative solutions when user says "didn't work".
-        /// Never gives up - always has a new approach to try.
-        /// </summary>
-        public static List<ChatMessage> GetAlternativeSolution(ChatSession session)
-        {
-            session.AttemptCount++;
-            string category = session.LastSolutionCategory ?? session.SelectedCategory ?? "general";
-
-            if (session.AttemptCount == 1)
-            {
-                return GetLevel2Solution(category, session);
+                messages.Add(new ChatMessage { Text = aiInsight, IsBot = true, MessageType = "status" });
             }
-            else if (session.AttemptCount == 2)
+
+            messages.Add(new ChatMessage
             {
-                return GetLevel3Solution(category, session);
-            }
-            else
-            {
-                return GetEscalationSolution(category, session);
-            }
-        }
-
-        private static List<ChatMessage> GetLevel2Solution(string category, ChatSession session)
-        {
-            string solution = category switch
-            {
-                "printer" => "🔄 **Alternatif Çözüm - Yazıcı Sıfırlama**\n\n" +
-                    "Önceki adımlar işe yaramadıysa, şimdi farklı bir yöntem deneyelim:\n\n" +
-                    "1. Yazıcıyı tamamen **kapatın** ve prizden çekin\n" +
-                    "2. **2 dakika** bekleyin (bu önemli, acele etmeyin)\n" +
-                    "3. Bu sırada bilgisayarınızda:\n" +
-                    "   - Win+R tuşlarına basın\n" +
-                    "   - `services.msc` yazıp Enter'a basın\n" +
-                    "   - **Print Spooler** servisini bulun\n" +
-                    "   - Sağ tıklayıp **Yeniden Başlat** deyin\n" +
-                    "4. Şimdi yazıcıyı **tekrar prize takıp açın**\n" +
-                    "5. Ayarlar > Cihazlar > Yazıcılar'dan yazıcınızı **kaldırın**\n" +
-                    "6. **Yazıcı Ekle** butonuyla yeniden ekleyin\n\n" +
-                    "💡 Bu işlem yazıcı bağlantısını sıfırdan kurar.",
-
-                "internet" => "🔄 **Alternatif Çözüm - Ağ Ayarlarını Sıfırlama**\n\n" +
-                    "Şimdi ağ ayarlarını tamamen sıfırlayalım:\n\n" +
-                    "1. **Komut İstemcisini yönetici olarak** açın:\n" +
-                    "   - Başlat'a sağ tıklayın > Terminal (Yönetici)\n" +
-                    "2. Şu komutları **tek tek** yazıp Enter'a basın:\n" +
-                    "   ```\n" +
-                    "   netsh winsock reset\n" +
-                    "   netsh int ip reset\n" +
-                    "   ipconfig /release\n" +
-                    "   ipconfig /flushdns\n" +
-                    "   ipconfig /renew\n" +
-                    "   ```\n" +
-                    "3. Bilgisayarı **yeniden başlatın**\n" +
-                    "4. WiFi ağınızı **unutun** ve tekrar bağlanın\n\n" +
-                    "⚡ Bu işlem tüm ağ ayarlarını fabrika ayarlarına döndürür.",
-
-                "password" => "🔄 **Alternatif Çözüm - Şifre Kurtarma**\n\n" +
-                    "Farklı bir yöntem deneyelim:\n\n" +
-                    "1. Giriş ekranında **Num Lock** ve **Caps Lock** durumunu kontrol edin\n" +
-                    "2. Ekran klavyesini kullanın:\n" +
-                    "   - Giriş ekranında sağ alttaki **Erişilebilirlik** simgesine tıklayın\n" +
-                    "   - **Ekran Klavyesi** seçin\n" +
-                    "   - Şifrenizi ekran klavyesiyle girin\n" +
-                    "3. İşe yaramazsa:\n" +
-                    "   - Farklı bir kullanıcı hesabıyla giriş yapın\n" +
-                    "   - Denetim Masası > Kullanıcı Hesapları'ndan şifre sıfırlayın\n\n" +
-                    "🔑 Fiziksel klavyenizde bir tuş takılmış olabilir.",
-
-                "software" => "🔄 **Alternatif Çözüm - Temiz Başlangıç**\n\n" +
-                    "Şimdi 'temiz önyükleme' yapalım:\n\n" +
-                    "1. Win+R tuşlarına basın, `msconfig` yazıp Enter'a basın\n" +
-                    "2. **Hizmetler** sekmesine gidin\n" +
-                    "3. **Tüm Microsoft hizmetlerini gizle** kutusunu işaretleyin\n" +
-                    "4. **Tümünü devre dışı bırak** butonuna tıklayın\n" +
-                    "5. **Başlangıç** sekmesinde > Görev Yöneticisini Aç\n" +
-                    "6. Tüm başlangıç öğelerini **devre dışı bırakın**\n" +
-                    "7. Bilgisayarı **yeniden başlatın**\n" +
-                    "8. Sorunlu uygulamayı tekrar deneyin\n\n" +
-                    "🔍 Bu yöntem, çakışan yazılımları tespit eder.",
-
-                "hardware" => "🔄 **Alternatif Çözüm - Donanım Teşhis**\n\n" +
-                    "Şimdi donanım testleri yapalım:\n\n" +
-                    "1. **Bellek testi**: Win+R > `mdsched.exe` > Şimdi yeniden başlat\n" +
-                    "2. **Disk kontrolü**: Komut İstemcisi (Yönetici) > `chkdsk C: /f /r`\n" +
-                    "3. **Sistem dosyaları**: `sfc /scannow` komutunu çalıştırın\n" +
-                    "4. **DISM onarımı**: `DISM /Online /Cleanup-Image /RestoreHealth`\n" +
-                    "5. **Aygıt Yöneticisi**: Sarı ünlem işareti olan cihaz var mı kontrol edin\n\n" +
-                    "⚙️ Bu testler sorunun kaynağını tespit etmemize yardımcı olacak.",
-
-                _ => "🔄 **Farklı Bir Yaklaşım Deneyelim**\n\n" +
-                    "1. Bilgisayarınızı tamamen **kapatıp 1 dakika bekleyin**\n" +
-                    "2. Tüm USB cihazları çıkarın\n" +
-                    "3. Bilgisayarı açın ve sadece gerekli cihazları takın\n" +
-                    "4. Windows güncellemelerini kontrol edin:\n" +
-                    "   Ayarlar > Güncelleme > Güncellemeleri denetle\n\n" +
-                    "🔧 Temiz bir başlangıç çoğu sorunu çözer."
-            };
-
-            session.TriedSolutions.Add("level2_" + category);
-            return new List<ChatMessage>
-            {
-                new ChatMessage { Text = "Anlıyorum, endişelenmeyin! 💪 Farklı bir yöntem deneyelim.", IsBot = true },
-                new ChatMessage { Text = solution, IsBot = true },
-                new ChatMessage
-                {
-                    Text = "Bu adımları deneyebilir misiniz? Sonucu bana bildirin.",
-                    IsBot = true,
-                    Options = new List<ChatOption>
-                    {
-                        new() { Text = "✅ Evet, sorun çözüldü!", Value = "solved_yes" },
-                        new() { Text = "❌ Bu da olmadı", Value = "solved_no" },
-                        new() { Text = "🏠 Ana Menüye Dön", Value = "reset" }
-                    }
-                }
-            };
-        }
-
-        private static List<ChatMessage> GetLevel3Solution(string category, ChatSession session)
-        {
-            string solution = category switch
-            {
-                "printer" => "🔧 **Gelişmiş Çözüm - Driver Temizliği**\n\n" +
-                    "Bu sefer köklü bir temizlik yapalım:\n\n" +
-                    "1. **Eski driver'ı tamamen kaldırın**:\n" +
-                    "   - Denetim Masası > Programlar > İlgili yazıcı yazılımını kaldırın\n" +
-                    "2. **Driver artıklarını temizleyin**:\n" +
-                    "   - Win+R > `printui /s /t2`\n" +
-                    "   - Yazıcı sürücünüzü seçip **Kaldır** > Sürücü ve paketi kaldır\n" +
-                    "3. **Bilgisayarı yeniden başlatın**\n" +
-                    "4. **Güncel driver'ı üretici sitesinden indirin**\n" +
-                    "5. **Yönetici olarak** kurulumu başlatın\n\n" +
-                    "📌 Yazıcınızın IP adresini öğrenmek için yazıcı panelinden ağ bilgilerini yazdırın.",
-
-                "internet" => "🔧 **Gelişmiş Çözüm - DNS ve Proxy**\n\n" +
-                    "Daha derin bir müdahale yapalım:\n\n" +
-                    "1. **Google DNS kullanın**:\n" +
-                    "   - Ağ Bağlantıları > WiFi/Ethernet > Özellikler\n" +
-                    "   - IPv4 > DNS: `8.8.8.8` ve `8.8.4.4`\n" +
-                    "2. **Proxy ayarlarını kontrol edin**:\n" +
-                    "   - Ayarlar > Ağ > Proxy > Her şeyi **kapalı** yapın\n" +
-                    "3. **Firewall geçici kapatın**:\n" +
-                    "   - Windows Güvenliği > Güvenlik Duvarı > Kapalı (test için)\n" +
-                    "4. **Ağ bağdaştırıcısını sıfırlayın**:\n" +
-                    "   - Aygıt Yöneticisi > Ağ Bağdaştırıcıları > Kaldır > Yeniden başlat\n\n" +
-                    "🌐 Bunlar kurumsal ağlarda sıkça karşılaşılan sorunları çözer.",
-
-                "software" => "🔧 **Gelişmiş Çözüm - Sistem Onarımı**\n\n" +
-                    "Sistem düzeyinde onarım yapalım:\n\n" +
-                    "1. **Sistem dosyalarını onarın**:\n" +
-                    "   ```\n" +
-                    "   sfc /scannow\n" +
-                    "   DISM /Online /Cleanup-Image /RestoreHealth\n" +
-                    "   ```\n" +
-                    "2. **Güvenli Modda deneyin**:\n" +
-                    "   - Ayarlar > Kurtarma > Gelişmiş Başlangıç > Güvenli Mod\n" +
-                    "3. **Sistem Geri Yükleme** kullanın:\n" +
-                    "   - Win+R > `rstrui` > Sorun öncesi tarihi seçin\n" +
-                    "4. **Yeni kullanıcı hesabı** oluşturup orada deneyin\n\n" +
-                    "💡 Güvenli Modda çalışıyorsa sorun bir eklenti veya servisten kaynaklanıyor.",
-
-                _ => "🔧 **Gelişmiş Çözüm**\n\n" +
-                    "1. **Güvenli Modda** başlatın ve sorunu tekrar test edin\n" +
-                    "2. **Sistem Geri Yükleme** yapın (Win+R > `rstrui`)\n" +
-                    "3. **Event Viewer** loglarını kontrol edin (Win+R > `eventvwr.msc`)\n" +
-                    "4. **Windows Update** ile tüm güncellemeleri yükleyin\n\n" +
-                    "📋 Event Viewer'daki hata mesajını bana yazarsanız daha spesifik yardımcı olabilirim."
-            };
-
-            session.TriedSolutions.Add("level3_" + category);
-            return new List<ChatMessage>
-            {
-                new ChatMessage { Text = "Tamam, vazgeçmiyoruz! 🎯 Şimdi daha gelişmiş bir yöntem uygulayalım.", IsBot = true },
-                new ChatMessage { Text = solution, IsBot = true },
-                new ChatMessage
-                {
-                    Text = "Bu adımları uyguladıktan sonra durumu bana bildirin.",
-                    IsBot = true,
-                    Options = new List<ChatOption>
-                    {
-                        new() { Text = "✅ Evet, sorun çözüldü!", Value = "solved_yes" },
-                        new() { Text = "❌ Hâlâ çözülmedi", Value = "solved_no" },
-                        new() { Text = "🏠 Ana Menüye Dön", Value = "reset" }
-                    }
-                }
-            };
-        }
-
-        private static List<ChatMessage> GetEscalationSolution(string category, ChatSession session)
-        {
-            session.TriedSolutions.Add("escalation_" + category);
-            return new List<ChatMessage>
-            {
-                new ChatMessage
-                {
-                    Text = "💪 Birlikte çok şey denedik, ama sorununuz biraz daha özel ilgi gerektiriyor.\n\n" +
-                           "Şimdi size **en etkili çözüm yollarını** sunuyorum:\n\n" +
-                           "**🖥️ Uzaktan Destek (En Hızlı)**\n" +
-                           "BT ekibimiz bilgisayarınıza uzaktan bağlanarak sorunu anında çözebilir.\n" +
-                           "📞 Dahili: **1234** | 📧 destek@sirket.com\n\n" +
-                           "**🎫 Destek Talebi Oluşturun**\n" +
-                           "helpdesk.sirket.com adresinden ticket açın. Şu bilgileri ekleyin:\n" +
-                           "- Sorun açıklaması\n" +
-                           "- Denediğiniz adımlar (bu sohbeti ekran görüntüsü alarak ekleyebilirsiniz)\n" +
-                           "- Bilgisayar adınız (Win+R > `hostname` yazarak öğrenebilirsiniz)\n\n" +
-                           "**📅 Yerinde Destek Randevusu**\n" +
-                           "BT ekibi masanıza gelip soruna yerinde bakabilir.\n" +
-                           "Randevu için: helpdesk.sirket.com > Yerinde Destek\n\n" +
-                           "⏰ **Yanıt süreleri**: Acil: 30 dk | Normal: 4 saat | Düşük: 1 iş günü",
-                    IsBot = true
-                },
-                new ChatMessage
-                {
-                    Text = "Başka bir konuda daha yardımcı olabilir miyim?",
-                    IsBot = true,
-                    Options = new List<ChatOption>
-                    {
-                        new() { Text = "🏠 Yeni Soru Sor", Value = "reset" },
-                        new() { Text = "👋 Teşekkürler", Value = "close" }
-                    }
-                }
-            };
+                Text = en
+                    ? "I need one more detail to route this correctly. Which area is affected?"
+                    : "Bunu doğru yönlendirmek için bir bilgiye daha ihtiyacım var. Hangi alan etkileniyor?",
+                IsBot = true,
+                MessageType = "question",
+                Options = TroubleshootingEngine.GetWelcomeMessages(language)[0].Options
+            });
+            return messages;
         }
 
         private static bool ContainsAny(string text, params string[] keywords)
         {
-            return keywords.Any(k => text.Contains(k));
+            return keywords.Any(text.Contains);
+        }
+
+        private static bool IsComplexIssue(string text)
+        {
+            var lower = text.ToLowerInvariant();
+            return lower.Any(char.IsDigit) ||
+                   ContainsAny(lower, "failed", "exception", "timeout", "handshake", "0x", "kod", "code", "erp", "sap");
         }
     }
 }

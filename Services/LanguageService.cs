@@ -12,7 +12,7 @@ namespace chatbot_proje.Services
         {
             ["tr"] = new Dictionary<string, string>
             {
-                ["app.title"] = "BT Destek Asistanı",
+            ["app.title"] = "BT Destek Chatbot",
                 ["status.ready"] = "Çevrimiçi - yanıt vermeye hazır",
                 ["input.placeholder"] = "Sorununuzu buraya yazabilirsiniz...",
                 ["input.hint"] = "Sorununuzu kendi cümlelerinizle yazabilir veya kategori seçebilirsiniz.",
@@ -23,7 +23,7 @@ namespace chatbot_proje.Services
             },
             ["en"] = new Dictionary<string, string>
             {
-                ["app.title"] = "IT Support Assistant",
+            ["app.title"] = "IT Support Chatbot",
                 ["status.ready"] = "Online - ready to respond",
                 ["input.placeholder"] = "Describe your issue here...",
                 ["input.hint"] = "Describe the issue in your own words or choose a category.",

@@ -11,6 +11,7 @@ var tests = new (string Name, Action Test)[]
     ("LanguageService returns Turkish and English labels", TestLanguageService),
     ("NullAiAssistantService reports disabled and returns no response", TestAiFallback),
     ("Troubleshooting does not push ticket on first failed solution", TestNoTicketOnFirstFailedSolution),
+    ("Troubleshooting recognizes Turkish printer paper jam as a direct solution", TestPrinterPaperJamDirectSolution),
     ("Troubleshooting escalates only after multiple attempts", TestTicketAfterMultipleFailedAttempts),
     ("TicketDashboardService calculates admin metrics", TestTicketDashboardMetrics),
     ("OpenAiAssistantService calls Responses API and parses output text", TestOpenAiAssistantService),
@@ -18,6 +19,7 @@ var tests = new (string Name, Action Test)[]
     ("Complex free-text issue uses AI insight before category flow", TestComplexIssueUsesAiInsight),
     ("AdminAuthService validates configured credentials", TestAdminAuthService),
     ("FileTicketService updates ticket status", TestTicketStatusUpdate),
+    ("UI styles use light SaaS theme tokens", TestLightSaasThemeTokens),
 };
 
 var failures = new List<string>();
@@ -74,8 +76,8 @@ static void TestLanguageService()
 
     Assert(language.Normalize("en-US") == "en", "en-US should normalize to en.");
     Assert(language.Normalize("de") == "tr", "Unsupported languages should fall back to tr.");
-    Assert(language.Get("tr", "app.title") == "BT Destek Asistanı", "Turkish title should be available.");
-    Assert(language.Get("en", "app.title") == "IT Support Assistant", "English title should be available.");
+    Assert(language.Get("tr", "app.title") == "BT Destek Chatbot", "Turkish title should be available.");
+    Assert(language.Get("en", "app.title") == "IT Support Chatbot", "English title should be available.");
 }
 
 static void TestAiFallback()
@@ -103,6 +105,26 @@ static void TestNoTicketOnFirstFailedSolution()
     Assert(retryMessages.Any(message => message.MessageType == "solution"), "First failed attempt should return another solution.");
     Assert(!retryOptions.Any(option => option.Value == "create_ticket"), "First failed attempt should not create a ticket yet.");
     Assert(retryOptions.Any(option => option.Value == "solved_no"), "First failed attempt should keep troubleshooting available.");
+}
+
+static void TestPrinterPaperJamDirectSolution()
+{
+    var session = new ChatSession { Language = "tr" };
+    var messages = SmartAnalyzerService.AnalyzeUserMessage("yazıcıda kağıt sıkıştı hatası veriyor", session);
+    var firstSolution = messages.FirstOrDefault(message => message.MessageType == "solution");
+    var options = messages.SelectMany(message => message.Options ?? new List<ChatOption>()).ToList();
+
+    Assert(session.SelectedCategory == "printer", "Paper jam should be classified as printer issue.");
+    Assert(firstSolution is not null, "Paper jam should return a direct troubleshooting solution.");
+    Assert(firstSolution!.Text.Contains("Kağıt sıkışması", StringComparison.OrdinalIgnoreCase), "Solution should be specific to paper jam.");
+    Assert(options.Any(option => option.Value == "solved_no"), "Solution should continue troubleshooting instead of jumping to ticket.");
+    Assert(!options.Any(option => option.Value == "create_ticket"), "Classic paper jam should not immediately create a ticket.");
+
+    var messagesWithAi = SmartAnalyzerService.AnalyzeUserMessage(
+        "yazıcıda kağıt sıkıştı hatası veriyor",
+        new ChatSession { Language = "tr" },
+        "AI: Yazıcıyı kontrol edin.");
+    Assert(messagesWithAi[0].MessageType == "solution", "Known classic issues should prioritize rule-based fix over AI status.");
 }
 
 static void TestTicketAfterMultipleFailedAttempts()
@@ -271,6 +293,35 @@ static void TestTicketStatusUpdate()
     Assert(service.List().Single().Status == "in_progress", "Updated status should persist to JSON.");
     Assert(service.UpdateStatus(ticket.Id, "invalid") is null, "Invalid status should be rejected.");
     Assert(service.UpdateStatus("missing", "resolved") is null, "Missing ticket should return null.");
+}
+
+static void TestLightSaasThemeTokens()
+{
+    var repoRoot = FindRepoRoot();
+    var chatCss = File.ReadAllText(Path.Combine(repoRoot, "wwwroot", "css", "chat.css"));
+    var adminCss = File.ReadAllText(Path.Combine(repoRoot, "wwwroot", "css", "admin.css"));
+
+    Assert(chatCss.Contains("color-scheme: light", StringComparison.Ordinal), "Chat UI should declare light color scheme.");
+    Assert(adminCss.Contains("color-scheme: light", StringComparison.Ordinal), "Admin UI should declare light color scheme.");
+    Assert(chatCss.Contains("--ease-out", StringComparison.Ordinal), "Chat UI should expose smooth animation timing.");
+    Assert(adminCss.Contains("--ease-out", StringComparison.Ordinal), "Admin UI should expose smooth animation timing.");
+    Assert(chatCss.Contains("animate-in", StringComparison.Ordinal), "Chat messages should have an entrance animation class.");
+}
+
+static string FindRepoRoot()
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    while (directory is not null)
+    {
+        if (Directory.Exists(Path.Combine(directory.FullName, "wwwroot")))
+        {
+            return directory.FullName;
+        }
+
+        directory = directory.Parent;
+    }
+
+    throw new DirectoryNotFoundException("Could not locate repository root.");
 }
 
 static void Assert(bool condition, string message)

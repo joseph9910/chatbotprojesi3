@@ -17,7 +17,7 @@ let currentLanguage = 'tr';
 
 const labels = {
     tr: {
-        title: 'BT Destek Asistani',
+        title: 'BT Destek Chatbot',
         status: 'Cevrimici - yanit vermeye hazir',
         placeholder: 'Sorununuzu buraya yazabilirsiniz...',
         hint: 'Sorununuzu kendi cumlelerinizle yazabilir veya kategori secebilirsiniz.',
@@ -26,7 +26,7 @@ const labels = {
         typingName: 'BT'
     },
     en: {
-        title: 'IT Support Assistant',
+        title: 'IT Support Chatbot',
         status: 'Online - ready to respond',
         placeholder: 'Describe your issue here...',
         hint: 'Describe the issue in your own words or choose a category.',
@@ -175,7 +175,7 @@ async function displayMessages(messages, firstOptionsAreCategories = false) {
 
 function addBotMessageObject(message, categoryOptions) {
     const wrapper = document.createElement('div');
-    wrapper.className = 'message bot';
+    wrapper.className = 'message bot animate-in';
 
     const avatar = document.createElement('div');
     avatar.className = 'avatar';
@@ -226,7 +226,7 @@ function addBotMessageObject(message, categoryOptions) {
 
 function addUserMessage(text) {
     const wrapper = document.createElement('div');
-    wrapper.className = 'message user';
+    wrapper.className = 'message user animate-in';
 
     const content = document.createElement('div');
     const bubble = document.createElement('div');

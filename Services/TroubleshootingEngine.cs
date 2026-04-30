@@ -12,8 +12,8 @@ namespace chatbot_proje.Services
                 new ChatMessage
                 {
                     Text = isEn
-                        ? "Hello. I am your IT Support Assistant. Choose a category or describe the issue in your own words."
-                        : "Merhaba. Ben BT Destek Asistanınız. Bir kategori seçebilir veya sorununuzu kendi cümlelerinizle yazabilirsiniz.",
+                ? "Hello. I am IT Support Chatbot. Choose a category or describe the issue in your own words."
+                : "Merhaba. Ben BT Destek Chatbot. Bir kategori seçebilir veya sorununuzu kendi cümlelerinizle yazabilirsiniz.",
                     IsBot = true,
                     MessageType = "question",
                     Options = GetCategoryOptions(language)
@@ -99,6 +99,18 @@ namespace chatbot_proje.Services
                 "printer_power_no" => Solve(session, "printer", en ? "Power check" : "Güç kontrolü", en
                     ? "Check the power cable, try another outlet, hold the power button for 5 seconds, then restart the printer."
                     : "Güç kablosunu kontrol edin, farklı priz deneyin, güç düğmesine 5 saniye basılı tutun ve yazıcıyı yeniden başlatın."),
+                "printer_paper_jam" => Solve(session, "printer", en ? "Paper jam check" : "Kağıt sıkışması kontrolü", en
+                    ? "Turn the printer off first. Open the paper tray and rear cover if available, then gently pull the jammed paper in the paper path direction. Do not tear the paper. Check for small paper pieces, close all covers, reload the tray neatly, and turn the printer on again."
+                    : "Önce yazıcıyı kapatın. Kağıt tepsisini ve varsa arka kapağı açın, sıkışan kağıdı yırtmadan kağıdın ilerleme yönünde yavaşça çıkarın. Küçük kağıt parçaları kalmadığını kontrol edin, kapakları kapatın, kağıdı düzgün yerleştirin ve yazıcıyı tekrar açın."),
+                "printer_toner" => Solve(session, "printer", en ? "Toner and print quality check" : "Toner ve baskı kalitesi kontrolü", en
+                    ? "Remove and gently shake the toner cartridge, place it back firmly, then print a test page. If the print is still faded or streaked, replace the toner or cartridge."
+                    : "Toner/kartuşu çıkarıp hafifçe sallayın, yerine tam oturtun ve test sayfası yazdırın. Baskı hâlâ soluk veya çizgiliyse toner ya da kartuş değişimi gerekir."),
+                "printer_offline" => Solve(session, "printer", en ? "Offline printer check" : "Çevrimdışı yazıcı kontrolü", en
+                    ? "Open Printers & scanners, make sure the printer is not paused or offline, set it as default, then restart the printer and try a test page."
+                    : "Yazıcılar ve tarayıcılar ekranını açın, yazıcının duraklatılmış veya çevrimdışı olmadığını kontrol edin, varsayılan yazıcı yapın, ardından yazıcıyı yeniden başlatıp test sayfası deneyin."),
+                "printer_queue" => Solve(session, "printer", en ? "Print queue reset" : "Yazdırma kuyruğu sıfırlama", en
+                    ? "Cancel stuck print jobs, restart the printer, then restart the Print Spooler service from Services. After that, send one small test page."
+                    : "Takılı kalan yazdırma işlerini iptal edin, yazıcıyı yeniden başlatın, ardından Hizmetler ekranından Print Spooler hizmetini yeniden başlatın. Sonra küçük bir test sayfası gönderin."),
                 "printer_conn_usb" => Solve(session, "printer", en ? "USB connection reset" : "USB bağlantısını sıfırlama", en
                     ? "Try another USB port, remove the printer from Windows settings, reconnect the cable, then add the printer again."
                     : "Farklı USB portu deneyin, yazıcıyı Windows ayarlarından kaldırın, kabloyu yeniden takın ve yazıcıyı tekrar ekleyin."),

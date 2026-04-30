@@ -25,7 +25,7 @@ namespace chatbot_proje.Services
             session.LastSolutionCategory = category;
 
             var messages = new List<ChatMessage>();
-            if (!string.IsNullOrWhiteSpace(aiInsight))
+            if (!string.IsNullOrWhiteSpace(aiInsight) && string.IsNullOrEmpty(subIssue))
             {
                 messages.Add(new ChatMessage
                 {
@@ -203,16 +203,20 @@ namespace chatbot_proje.Services
 
         private static (string category, string? subIssue, double confidence) DetectIssue(string text)
         {
-            var lower = text.ToLowerInvariant();
+            var lower = NormalizeForSearch(text);
 
-            if (ContainsAny(lower, "printer", "yazıcı", "yazdir", "yazdır", "toner", "kartuş", "baskı"))
+            if (ContainsAny(lower, "printer", "yazici", "yazdir", "toner", "kartus", "baski", "cikti"))
             {
+                if (ContainsAny(lower, "kagit", "sikis", "jam")) return ("printer", "printer_paper_jam", 0.95);
+                if (ContainsAny(lower, "toner", "kartus", "soluk", "cizgi")) return ("printer", "printer_toner", 0.9);
+                if (ContainsAny(lower, "offline", "cevrimdisi", "hazir degil")) return ("printer", "printer_offline", 0.9);
+                if (ContainsAny(lower, "kuyruk", "bekliyor", "takildi", "takili")) return ("printer", "printer_queue", 0.9);
                 if (ContainsAny(lower, "wifi", "kablosuz")) return ("printer", "printer_conn_wifi", 0.9);
                 if (ContainsAny(lower, "usb", "kablo")) return ("printer", "printer_conn_usb", 0.9);
                 return ("printer", null, 0.8);
             }
 
-            if (ContainsAny(lower, "internet", "wifi", "ağ", "network", "vpn", "ethernet", "bağlantı", "kopuyor"))
+            if (ContainsAny(lower, "internet", "wifi", "ag", "network", "vpn", "ethernet", "baglanti", "kopuyor"))
             {
                 if (ContainsAny(lower, "vpn")) return ("internet", "internet_vpn", 0.9);
                 if (ContainsAny(lower, "ethernet", "kablo")) return ("internet", "internet_eth", 0.9);
@@ -220,25 +224,25 @@ namespace chatbot_proje.Services
                 return ("internet", null, 0.8);
             }
 
-            if (ContainsAny(lower, "şifre", "parola", "password", "login", "oturum", "hesap", "account"))
+            if (ContainsAny(lower, "sifre", "parola", "password", "login", "oturum", "hesap", "account"))
             {
                 if (ContainsAny(lower, "outlook", "mail", "e-posta", "eposta")) return ("password", "password_email", 0.9);
                 if (ContainsAny(lower, "vpn")) return ("password", "password_vpn", 0.9);
                 return ("password", null, 0.8);
             }
 
-            if (ContainsAny(lower, "outlook", "office", "word", "excel", "uygulama", "program", "software", "error", "hata", "çök"))
+            if (ContainsAny(lower, "outlook", "office", "word", "excel", "uygulama", "program", "software", "error", "hata", "cok"))
             {
                 if (ContainsAny(lower, "outlook")) return ("software", "software_outlook", 0.9);
                 if (ContainsAny(lower, "office", "word", "excel")) return ("software", "software_office", 0.9);
                 return ("software", null, 0.8);
             }
 
-            if (ContainsAny(lower, "ekran", "monitor", "klavye", "mouse", "batarya", "şarj", "hardware", "donanım"))
+            if (ContainsAny(lower, "ekran", "monitor", "klavye", "mouse", "batarya", "sarj", "hardware", "donanim"))
             {
                 if (ContainsAny(lower, "ekran", "monitor")) return ("hardware", "hardware_display", 0.9);
                 if (ContainsAny(lower, "klavye", "mouse")) return ("hardware", "hardware_input", 0.9);
-                if (ContainsAny(lower, "batarya", "şarj")) return ("hardware", "hardware_power", 0.9);
+                if (ContainsAny(lower, "batarya", "sarj")) return ("hardware", "hardware_power", 0.9);
                 return ("hardware", null, 0.8);
             }
 
@@ -271,9 +275,22 @@ namespace chatbot_proje.Services
             return keywords.Any(text.Contains);
         }
 
+        private static string NormalizeForSearch(string text)
+        {
+            return text
+                .ToLowerInvariant()
+                .Replace('ı', 'i')
+                .Replace('İ', 'i')
+                .Replace('ğ', 'g')
+                .Replace('ü', 'u')
+                .Replace('ş', 's')
+                .Replace('ö', 'o')
+                .Replace('ç', 'c');
+        }
+
         private static bool IsComplexIssue(string text)
         {
-            var lower = text.ToLowerInvariant();
+            var lower = NormalizeForSearch(text);
             return lower.Any(char.IsDigit) ||
                    ContainsAny(lower, "failed", "exception", "timeout", "handshake", "0x", "kod", "code", "erp", "sap");
         }

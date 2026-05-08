@@ -109,11 +109,11 @@ namespace chatbot_proje.Services
                     ? "Open Printers & scanners, make sure the printer is not paused or offline, set it as default, then restart the printer and try a test page."
                     : "Yazıcılar ve tarayıcılar ekranını açın, yazıcının duraklatılmış veya çevrimdışı olmadığını kontrol edin, varsayılan yazıcı yapın, ardından yazıcıyı yeniden başlatıp test sayfası deneyin."),
                 "printer_queue" => Solve(session, "printer", en ? "Print queue reset" : "Yazdırma kuyruğu sıfırlama", en
-                    ? "Cancel stuck print jobs, restart the printer, then restart the Print Spooler service from Services. After that, send one small test page."
-                    : "Takılı kalan yazdırma işlerini iptal edin, yazıcıyı yeniden başlatın, ardından Hizmetler ekranından Print Spooler hizmetini yeniden başlatın. Sonra küçük bir test sayfası gönderin."),
+                    ? "Cancel stuck print jobs if the queue screen allows it, restart the printer, wait 30 seconds, then send one small test page. If the same job stays stuck, stop here so BT can clear the queue safely."
+                    : "Kuyruk ekranı izin veriyorsa takılı yazdırma işlerini iptal edin, yazıcıyı kapatıp 30 saniye bekleyin, tekrar açıp küçük bir test sayfası gönderin. Aynı iş takılı kalıyorsa burada durun; kuyruğu BT güvenli şekilde temizlesin."),
                 "printer_conn_usb" => Solve(session, "printer", en ? "USB connection reset" : "USB bağlantısını sıfırlama", en
-                    ? "Try another USB port, remove the printer from Windows settings, reconnect the cable, then add the printer again."
-                    : "Farklı USB portu deneyin, yazıcıyı Windows ayarlarından kaldırın, kabloyu yeniden takın ve yazıcıyı tekrar ekleyin."),
+                    ? "Check both ends of the USB cable, try another nearby USB port if available, restart the printer, then select the correct printer in the print window. If the printer is still missing, note the printer name and location for BT."
+                    : "USB kablonun iki ucunu kontrol edin, varsa yakındaki başka bir USB portunu deneyin, yazıcıyı yeniden başlatın ve yazdırma ekranında doğru yazıcıyı seçin. Yazıcı hâlâ görünmüyorsa yazıcı adını ve konumunu BT için not edin."),
                 "printer_conn_wifi" => Solve(session, "printer", en ? "Wireless printer check" : "Kablosuz yazıcı kontrolü", en
                     ? "Confirm the printer and computer are on the same Wi-Fi, restart the printer, then add it again from Printers & scanners."
                     : "Yazıcı ve bilgisayarın aynı Wi-Fi ağında olduğunu kontrol edin, yazıcıyı yeniden başlatın ve Yazıcılar bölümünden tekrar ekleyin."),
@@ -131,8 +131,8 @@ namespace chatbot_proje.Services
                     ? "Turn Wi-Fi off and on, forget and reconnect to the network, restart the modem, then run Windows network troubleshooter."
                     : "Wi-Fi'yi kapatıp açın, ağı unutup tekrar bağlanın, modemi yeniden başlatın ve Windows ağ sorun gidericisini çalıştırın."),
                 "internet_eth" => Solve(session, "internet", en ? "Ethernet recovery" : "Ethernet kurtarma", en
-                    ? "Reseat both cable ends, try another port, then run `ipconfig /release`, `ipconfig /renew`, and `ipconfig /flushdns`."
-                    : "Kablonun iki ucunu çıkarıp takın, farklı port deneyin, ardından `ipconfig /release`, `ipconfig /renew` ve `ipconfig /flushdns` komutlarını çalıştırın."),
+                    ? "Check both ends of the network cable and confirm the port light is on. Try the company portal in a browser and, if available, test Wi-Fi once. If only Ethernet fails, BT should check the desk port or network profile."
+                    : "Ağ kablosunun iki ucunu kontrol edin ve port ışığının yandığını doğrulayın. Tarayıcıdan şirket portalını deneyin, mümkünse bir kez Wi-Fi ile test edin. Sadece kablolu bağlantı çalışmıyorsa masa portu veya ağ profili BT tarafından kontrol edilmelidir."),
                 "internet_vpn" => Solve(session, "internet", en ? "VPN triage" : "VPN ön kontrolü", en
                     ? "Reconnect VPN, verify your password and MFA, switch networks if possible, then check whether internal portals open."
                     : "VPN bağlantısını yenileyin, şifre ve MFA doğrulamasını kontrol edin, mümkünse farklı ağ deneyin ve iç portalların açılıp açılmadığını test edin."),
@@ -160,11 +160,11 @@ namespace chatbot_proje.Services
                     Option(en ? "App error / crash" : "Uygulama hatası / çökme", "software_error", "alert")
                 }, "software"),
                 "software_outlook" => Solve(session, "software", "Outlook", en
-                    ? "Restart Outlook in safe mode with `outlook /safe`, rebuild the profile if needed, and verify mailbox access from the web."
-                    : "`outlook /safe` ile güvenli modda açın, gerekirse profili yeniden oluşturun ve web üzerinden posta kutusu erişimini doğrulayın."),
+                    ? "Close Outlook and open it again. Then try Outlook Web from the browser. If web mail works but the desktop app still fails, note the exact error and time so BT can check the mailbox profile safely."
+                    : "Outlook'u kapatıp tekrar açın. Ardından tarayıcıdan Outlook Web'i deneyin. Web posta çalışıyor ama masaüstü uygulaması hata veriyorsa hata mesajını ve saatini not edin; BT posta profilini güvenli şekilde kontrol etsin."),
                 "software_office" => Solve(session, "software", "Office", en
-                    ? "Run Office Quick Repair, disable recent add-ins, update Office, then retry the document."
-                    : "Office Hızlı Onarım çalıştırın, son eklentileri devre dışı bırakın, Office'i güncelleyin ve belgeyi yeniden deneyin."),
+                    ? "Save your work, close the Office app, reopen the file, and try one different document. If your company has Office Web, test the same file there. If the issue repeats, capture the file name and error for BT."
+                    : "Çalışmanızı kaydedin, Office uygulamasını kapatıp dosyayı yeniden açın ve farklı bir belgeyle deneyin. Kurumunuzda Office Web varsa aynı dosyayı orada test edin. Sorun tekrarlarsa dosya adını ve hatayı BT için not edin."),
                 "software_error" => AskInput(en ? "Please paste the exact error message." : "Lütfen ekrandaki hata mesajını aynen yazın.", "software_error_detail", session.Language, "software"),
                 "software_error_detail" => Solve(session, "software", en ? "Error message triage" : "Hata mesajı ön analizi", BuildSoftwareErrorSolution(session, en)),
 
@@ -175,11 +175,11 @@ namespace chatbot_proje.Services
                     Option(en ? "Battery / power" : "Batarya / güç", "hardware_power", "battery")
                 }, "hardware"),
                 "hardware_display" => Solve(session, "hardware", en ? "Display check" : "Ekran kontrolü", en
-                    ? "Check the display cable, try Win+Ctrl+Shift+B, switch projection mode with Win+P, then update the display driver."
-                    : "Ekran kablosunu kontrol edin, Win+Ctrl+Shift+B deneyin, Win+P ile görüntü modunu değiştirin ve ekran sürücüsünü güncelleyin."),
+                    ? "Check the monitor power and display cable, then press Win+P and choose the expected display mode. If it is a laptop, also check brightness. If the screen still does not return, BT should inspect the device."
+                    : "Monitörün güç ve görüntü kablosunu kontrol edin, ardından Win+P ile doğru görüntü modunu seçin. Dizüstü bilgisayarsa parlaklığı da kontrol edin. Ekran hâlâ gelmiyorsa cihaz BT tarafından incelenmelidir."),
                 "hardware_input" => Solve(session, "hardware", en ? "Input device check" : "Giriş cihazı kontrolü", en
-                    ? "Try another USB port, replace batteries for wireless devices, remove the device from Device Manager, then restart."
-                    : "Farklı USB portu deneyin, kablosuz cihazların pilini değiştirin, Aygıt Yöneticisi'nden cihazı kaldırıp yeniden başlatın."),
+                    ? "Try another USB port, check the on/off switch, and replace batteries for wireless devices. If there is a receiver, reconnect it once. If the device still fails, BT should test or replace it."
+                    : "Farklı bir USB portu deneyin, açma-kapama düğmesini kontrol edin ve kablosuz cihazlarda pili değiştirin. Alıcı varsa bir kez çıkarıp takın. Cihaz hâlâ çalışmıyorsa BT test etmeli veya değiştirmelidir."),
                 "hardware_power" => Solve(session, "hardware", en ? "Power check" : "Güç kontrolü", en
                     ? "Check the adapter and outlet, hold the power button for 15 seconds, disconnect peripherals, then boot again."
                     : "Adaptör ve prizi kontrol edin, güç düğmesine 15 saniye basılı tutun, çevre birimlerini çıkarın ve yeniden başlatın."),
@@ -262,11 +262,13 @@ namespace chatbot_proje.Services
             session.TriedSolutions.Add(title);
 
             var en = session.Language == "en";
+            var safeSolution = CorporateSafeSolution(solution, en);
+            var guidedSolution = CommonCauseSolution(category, title, safeSolution, en);
             return new List<ChatMessage>
             {
                 new ChatMessage
                 {
-                    Text = $"**{title}**\n\n{solution}",
+                    Text = $"**{title}**\n\n{guidedSolution}",
                     IsBot = true,
                     MessageType = "solution",
                     Category = category,
@@ -287,6 +289,133 @@ namespace chatbot_proje.Services
                     }
                 }
             };
+        }
+
+        private static string CommonCauseSolution(string category, string title, string fallback, bool en)
+        {
+            if (category == "printer" && ContainsAny(title, "Print queue", "Yazd"))
+            {
+                return en
+                    ? "Likely causes:\n- A stuck job is blocking the print queue.\n- The printer is offline, paused, or waiting for paper.\n- A simple connection issue is stopping new jobs from reaching the printer.\n\nWhat to try:\n1. Open the print queue and cancel only the waiting jobs you sent.\n2. Check that the printer is on, has paper, covers are closed, and no warning light is shown.\n3. Restart the printer, wait 30 seconds, then send one small test page.\n\nIf the same job stays stuck, stop here so BT can clear the queue safely."
+                    : "Muhtemel nedenler:\n- Kuyrukta takılı kalan bir yazdırma işi yeni işleri engelliyor olabilir.\n- Yazıcı çevrimdışı, duraklatılmış veya kağıt bekliyor olabilir.\n- Basit bir bağlantı sorunu yazdırma işinin yazıcıya ulaşmasını engelliyor olabilir.\n\nDenenecek güvenli adımlar:\n1. Yazdırma kuyruğunu açıp yalnızca size ait bekleyen işleri iptal edin.\n2. Yazıcının açık olduğunu, kağıt olduğunu, kapakların kapalı olduğunu ve uyarı ışığı olmadığını kontrol edin.\n3. Yazıcıyı kapatıp 30 saniye bekleyin, tekrar açıp küçük bir test sayfası gönderin.\n\nAynı iş takılı kalıyorsa burada durun; kuyruğu BT güvenli şekilde temizlesin.";
+            }
+
+            if (category == "printer" && ContainsAny(title, "Offline", "Çevrim", "USB", "Wireless", "Network printer", "Kablosuz", "baÄŸlant", "AÄŸ"))
+            {
+                return en
+                    ? "Likely causes:\n- The wrong printer is selected.\n- The printer lost Wi-Fi, USB, or network connection.\n- The printer is in an offline or paused state.\n\nWhat to try:\n1. In the print window, confirm you selected the correct printer name.\n2. Check the cable or make sure the computer and printer are on the same Wi-Fi/network.\n3. Restart the printer and send one small test page.\n\nIf the printer is still missing or offline, note the printer name and location for BT."
+                    : "Muhtemel nedenler:\n- Yazdırma ekranında yanlış yazıcı seçilmiş olabilir.\n- Yazıcı Wi-Fi, USB veya ağ bağlantısını kaybetmiş olabilir.\n- Yazıcı çevrimdışı ya da duraklatılmış durumda kalmış olabilir.\n\nDenenecek güvenli adımlar:\n1. Yazdırma ekranında doğru yazıcı adını seçtiğinizi kontrol edin.\n2. Kabloyu kontrol edin veya bilgisayar ile yazıcının aynı Wi-Fi/ağda olduğundan emin olun.\n3. Yazıcıyı yeniden başlatıp küçük bir test sayfası gönderin.\n\nYazıcı hâlâ görünmüyor veya çevrimdışı kalıyorsa yazıcı adını ve konumunu BT için not edin.";
+            }
+
+            if (category == "internet" && ContainsAny(title, "Wi-Fi", "Ethernet"))
+            {
+                return en
+                    ? "Likely causes:\n- Wi-Fi signal is weak or the cable/port is loose.\n- The device is connected to the network but not reaching the internet.\n- The issue is limited to one website, app, or company portal.\n\nWhat to try:\n1. Check the Wi-Fi or cable icon and confirm it says connected.\n2. Open the company portal and one public website to see whether the issue is general or only one service.\n3. Turn Wi-Fi off and on, or unplug and reconnect the network cable.\n4. If possible, test one approved alternative network such as guest Wi-Fi or mobile hotspot.\n\nIf only your device fails while others work, BT should check the network profile."
+                    : "Muhtemel nedenler:\n- Wi-Fi sinyali zayıf olabilir veya kablo/port gevşemiş olabilir.\n- Cihaz ağa bağlı görünse de internete çıkamıyor olabilir.\n- Sorun sadece tek bir site, uygulama veya şirket portalıyla sınırlı olabilir.\n\nDenenecek güvenli adımlar:\n1. Wi-Fi veya kablo simgesini kontrol edin ve bağlantının bağlı göründüğünü doğrulayın.\n2. Sorunun genel mi yoksa tek servise özel mi olduğunu anlamak için şirket portalını ve bir genel web sitesini açmayı deneyin.\n3. Wi-Fi'yi kapatıp açın veya ağ kablosunu çıkarıp tekrar takın.\n4. Mümkünse misafir Wi-Fi ya da mobil hotspot gibi onaylı alternatif bir ağda test edin.\n\nDiğer cihazlar çalışırken sadece sizin cihazınızda sorun varsa ağ profili BT tarafından kontrol edilmelidir.";
+            }
+
+            if (category == "internet" && ContainsAny(title, "VPN"))
+            {
+                return en
+                    ? "Likely causes:\n- Password or MFA approval did not complete in time.\n- The internet connection is unstable before VPN connects.\n- VPN is connected, but the internal portal is not reachable.\n\nWhat to try:\n1. Disconnect VPN and reconnect once.\n2. Approve MFA quickly and confirm your password is accepted.\n3. Before reconnecting VPN, open a normal website to confirm internet works.\n4. After VPN connects, test one internal portal.\n\nIf VPN connects but internal systems still do not open, note the portal name and error for BT."
+                    : "Muhtemel nedenler:\n- Şifre veya MFA onayı zamanında tamamlanmamış olabilir.\n- VPN bağlanmadan önce internet bağlantısı kararsız olabilir.\n- VPN bağlı görünse de iç portal erişimi sağlanamıyor olabilir.\n\nDenenecek güvenli adımlar:\n1. VPN bağlantısını kesip bir kez yeniden bağlanın.\n2. MFA onayını hızlıca verin ve şifrenizin kabul edildiğini kontrol edin.\n3. VPN'e bağlanmadan önce normal bir web sitesini açarak internetin çalıştığını doğrulayın.\n4. VPN bağlandıktan sonra bir iç portalı test edin.\n\nVPN bağlıyken iç sistemler açılmıyorsa portal adını ve hatayı BT için not edin.";
+            }
+
+            if (category == "software" && ContainsAny(title, "Outlook"))
+            {
+                return en
+                    ? "Likely causes:\n- Outlook is stuck while loading the mailbox profile.\n- The desktop app has a temporary session problem.\n- Mail service works, but the local Outlook profile needs BT review.\n\nWhat to try:\n1. Close Outlook and open it again once.\n2. Open Outlook Web in the browser and check whether mail loads there.\n3. Confirm internet or VPN is connected if you are outside the office.\n4. If Outlook Web works but the desktop app does not, note the exact error and time for BT.\n\nThis helps us understand whether the issue is the mailbox service or the local app profile."
+                    : "Muhtemel nedenler:\n- Outlook posta profili yüklenirken takılmış olabilir.\n- Masaüstü uygulamasında geçici oturum sorunu oluşmuş olabilir.\n- Posta servisi çalışıyor ama yerel Outlook profili BT kontrolü gerektiriyor olabilir.\n\nDenenecek güvenli adımlar:\n1. Outlook'u kapatıp bir kez yeniden açın.\n2. Tarayıcıdan Outlook Web'i açıp postanın orada yüklenip yüklenmediğini kontrol edin.\n3. Ofis dışındaysanız internet veya VPN bağlantısının açık olduğunu doğrulayın.\n4. Outlook Web çalışıyor ama masaüstü uygulaması çalışmıyorsa hata mesajını ve saatini BT için not edin.\n\nBu ayrım sorunun posta servisinde mi yoksa yerel uygulama profilinde mi olduğunu anlamamıza yardım eder.";
+            }
+
+            if (category == "software" && ContainsAny(title, "Office"))
+            {
+                return en
+                    ? "Likely causes:\n- The file itself may be damaged or locked by another user.\n- The Office app may have a temporary session problem.\n- The issue may be limited to desktop Office while Office Web still works.\n\nWhat to try:\n1. Save your work, close the Office app, and reopen the file.\n2. Try one different document to see whether the issue is file-specific.\n3. If your company has Office Web, open the same file there.\n4. If the issue repeats, note the file name, location, and exact error for BT."
+                    : "Muhtemel nedenler:\n- Dosyanın kendisi bozulmuş veya başka bir kullanıcı tarafından kilitlenmiş olabilir.\n- Office uygulamasında geçici oturum sorunu oluşmuş olabilir.\n- Sorun sadece masaüstü Office'te olabilir, Office Web çalışıyor olabilir.\n\nDenenecek güvenli adımlar:\n1. Çalışmanızı kaydedin, Office uygulamasını kapatıp dosyayı yeniden açın.\n2. Sorunun dosyaya özel olup olmadığını anlamak için farklı bir belge deneyin.\n3. Kurumunuzda Office Web varsa aynı dosyayı orada açmayı deneyin.\n4. Sorun tekrarlarsa dosya adını, konumunu ve hata metnini BT için not edin.";
+            }
+
+            return fallback;
+        }
+
+        private static string CorporateSafeSolution(string solution, bool en)
+        {
+            if (ContainsAny(solution, "Print Spooler", "Hizmetler"))
+            {
+                return en
+                    ? "Cancel stuck print jobs if the queue screen allows it, restart the printer, wait 30 seconds, then send one small test page. If the same job stays stuck, stop here so BT can clear the queue safely."
+                    : "Kuyruk ekranı izin veriyorsa takılı yazdırma işlerini iptal edin, yazıcıyı kapatıp 30 saniye bekleyin, tekrar açıp küçük bir test sayfası gönderin. Aynı iş takılı kalıyorsa burada durun; kuyruğu BT güvenli şekilde temizlesin.";
+            }
+
+            if (ContainsAny(solution, "remove the printer", "Windows ayarlar"))
+            {
+                return en
+                    ? "Check both ends of the USB cable, try another nearby USB port if available, restart the printer, then select the correct printer in the print window. If the printer is still missing, note the printer name and location for BT."
+                    : "USB kablonun iki ucunu kontrol edin, varsa yakındaki başka bir USB portunu deneyin, yazıcıyı yeniden başlatın ve yazdırma ekranında doğru yazıcıyı seçin. Yazıcı hâlâ görünmüyorsa yazıcı adını ve konumunu BT için not edin.";
+            }
+
+            if (ContainsAny(solution, "ipconfig", "Komut"))
+            {
+                return en
+                    ? "Check both ends of the network cable and confirm the port light is on. Try the company portal in a browser and, if available, test Wi-Fi once. If only Ethernet fails, BT should check the desk port or network profile."
+                    : "Ağ kablosunun iki ucunu kontrol edin ve port ışığının yandığını doğrulayın. Tarayıcıdan şirket portalını deneyin, mümkünse bir kez Wi-Fi ile test edin. Sadece kablolu bağlantı çalışmıyorsa masa portu veya ağ profili BT tarafından kontrol edilmelidir.";
+            }
+
+            if (ContainsAny(solution, "outlook /safe", "safe mode", "gÃ¼venli mod"))
+            {
+                return en
+                    ? "Close Outlook and open it again. Then try Outlook Web from the browser. If web mail works but the desktop app still fails, note the exact error and time so BT can check the mailbox profile safely."
+                    : "Outlook'u kapatıp tekrar açın. Ardından tarayıcıdan Outlook Web'i deneyin. Web posta çalışıyor ama masaüstü uygulaması hata veriyorsa hata mesajını ve saatini not edin; BT posta profilini güvenli şekilde kontrol etsin.";
+            }
+
+            if (ContainsAny(solution, "Quick Repair", "add-ins", "HÄ±zlÄ± OnarÄ±m", "eklenti"))
+            {
+                return en
+                    ? "Save your work, close the Office app, reopen the file, and try one different document. If your company has Office Web, test the same file there. If the issue repeats, capture the file name and error for BT."
+                    : "Çalışmanızı kaydedin, Office uygulamasını kapatıp dosyayı yeniden açın ve farklı bir belgeyle deneyin. Kurumunuzda Office Web varsa aynı dosyayı orada test edin. Sorun tekrarlarsa dosya adını ve hatayı BT için not edin.";
+            }
+
+            if (ContainsAny(solution, "display driver", "sÃ¼rÃ¼cÃ¼"))
+            {
+                return en
+                    ? "Check the monitor power and display cable, then press Win+P and choose the expected display mode. If it is a laptop, also check brightness. If the screen still does not return, BT should inspect the device."
+                    : "Monitörün güç ve görüntü kablosunu kontrol edin, ardından Win+P ile doğru görüntü modunu seçin. Dizüstü bilgisayarsa parlaklığı da kontrol edin. Ekran hâlâ gelmiyorsa cihaz BT tarafından incelenmelidir.";
+            }
+
+            if (ContainsAny(solution, "Device Manager", "AygÄ±t"))
+            {
+                return en
+                    ? "Try another USB port, check the on/off switch, and replace batteries for wireless devices. If there is a receiver, reconnect it once. If the device still fails, BT should test or replace it."
+                    : "Farklı bir USB portu deneyin, açma-kapama düğmesini kontrol edin ve kablosuz cihazlarda pili değiştirin. Alıcı varsa bir kez çıkarıp takın. Cihaz hâlâ çalışmıyorsa BT test etmeli veya değiştirmelidir.";
+            }
+
+            if (ContainsAny(solution, "administrator", "yÃ¶netici"))
+            {
+                return en
+                    ? "Sign out of the app and sign in again, then try the web version or an approved shared location if available. If access is still denied, note the exact screen and account name so BT can check permissions."
+                    : "Uygulamadan çıkış yapıp tekrar giriş yapın, varsa web sürümünü veya onaylı ortak klasörü deneyin. Erişim hâlâ reddediliyorsa ekranı ve hesap adınızı not edin; izin kontrolünü BT yapmalıdır.";
+            }
+
+            if (ContainsAny(solution, "sfc /scannow", "Visual C++"))
+            {
+                return en
+                    ? "Do not download missing files from the internet. Restart the app and the computer once, then try again. If the same message appears, share the app name, screenshot, and time with BT."
+                    : "Eksik dosyayı internetten indirmeyin. Uygulamayı ve bilgisayarı bir kez yeniden başlatıp tekrar deneyin. Aynı mesaj görünürse uygulama adını, ekran görüntüsünü ve saati BT ile paylaşın.";
+            }
+
+            if (ContainsAny(solution, "Event Viewer"))
+            {
+                return en
+                    ? "Close and reopen the app, try the same action once more, and test the web version if available. If it repeats, note the exact error text, time, and what you clicked before the error."
+                    : "Uygulamayı kapatıp tekrar açın, aynı işlemi bir kez daha deneyin ve varsa web sürümünde test edin. Sorun tekrarlarsa hata metnini, saatini ve hata öncesinde hangi işlemi yaptığınızı not edin.";
+            }
+
+            return solution;
+        }
+
+        private static bool ContainsAny(string text, params string[] values)
+        {
+            return values.Any(value => text.Contains(value, StringComparison.OrdinalIgnoreCase));
         }
 
         private static List<ChatOption> YesNo(string baseNodeId, string language)
@@ -331,20 +460,20 @@ namespace chatbot_proje.Services
                 detail.Contains("erişim", StringComparison.OrdinalIgnoreCase))
             {
                 return en
-                    ? "Run the app as administrator, check folder permissions, and confirm corporate security software is not blocking it."
-                    : "Uygulamayı yönetici olarak çalıştırın, klasör izinlerini kontrol edin ve kurumsal güvenlik yazılımının engellemediğini doğrulayın.";
+                    ? "Sign out of the app and sign in again, then try the web version or an approved shared location if available. If access is still denied, note the exact screen and account name so BT can check permissions."
+                    : "Uygulamadan çıkış yapıp tekrar giriş yapın, varsa web sürümünü veya onaylı ortak klasörü deneyin. Erişim hâlâ reddediliyorsa ekranı ve hesap adınızı not edin; izin kontrolünü BT yapmalıdır.";
             }
 
             if (detail.Contains("dll", StringComparison.OrdinalIgnoreCase))
             {
                 return en
-                    ? "Repair the application, install the latest Visual C++ Redistributable package, then run `sfc /scannow`."
-                    : "Uygulamayı onarın, güncel Visual C++ Redistributable paketini kurun ve `sfc /scannow` çalıştırın.";
+                    ? "Do not download missing files from the internet. Restart the app and the computer once, then try again. If the same message appears, share the app name, screenshot, and time with BT."
+                    : "Eksik dosyayı internetten indirmeyin. Uygulamayı ve bilgisayarı bir kez yeniden başlatıp tekrar deneyin. Aynı mesaj görünürse uygulama adını, ekran görüntüsünü ve saati BT ile paylaşın.";
             }
 
             return en
-                ? "Restart the app, update it, disable recent add-ins, and check Windows Event Viewer for the same error time."
-                : "Uygulamayı yeniden başlatın, güncelleyin, son eklentileri kapatın ve aynı saat için Windows Event Viewer kayıtlarını kontrol edin.";
+                ? "Close and reopen the app, try the same action once more, and test the web version if available. If it repeats, note the exact error text, time, and what you clicked before the error."
+                : "Uygulamayı kapatıp tekrar açın, aynı işlemi bir kez daha deneyin ve varsa web sürümünde test edin. Sorun tekrarlarsa hata metnini, saatini ve hata öncesinde hangi işlemi yaptığınızı not edin.";
         }
     }
 }

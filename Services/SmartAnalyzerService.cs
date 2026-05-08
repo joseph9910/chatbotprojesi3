@@ -122,11 +122,12 @@ namespace chatbot_proje.Services
         private static List<ChatMessage> AlternativeSolution(ChatSession session, string category, string title, string body)
         {
             var en = session.Language == "en";
+            var safeBody = CorporateSafeAlternative(category, body, en);
             return new List<ChatMessage>
             {
                 new()
                 {
-                    Text = $"**{title}**\n\n{body}",
+                    Text = $"**{title}**\n\n{safeBody}",
                     IsBot = true,
                     MessageType = "solution",
                     Category = category,
@@ -151,22 +152,48 @@ namespace chatbot_proje.Services
             };
         }
 
+        private static string CorporateSafeAlternative(string category, string body, bool en)
+        {
+            if (ContainsAny(body, "Print Spooler", "remove the printer", "Windows'tan"))
+            {
+                return en
+                    ? "Restart the printer, confirm the correct printer is selected, and send one small test page. If the printer stays missing, offline, or stuck, note the printer name and location so BT can check the queue or driver safely."
+                    : "Yazıcıyı yeniden başlatın, doğru yazıcının seçili olduğunu kontrol edin ve küçük bir test sayfası gönderin. Yazıcı hâlâ görünmüyorsa, çevrimdışı ise veya takılı kalıyorsa yazıcı adı ve konumunu not edin; kuyruk veya sürücü kontrolünü BT güvenli şekilde yapsın.";
+            }
+
+            if (ContainsAny(body, "Command Prompt", "ipconfig", "Komut"))
+            {
+                return en
+                    ? "Turn Wi-Fi off and on or unplug and reconnect the network cable. Then try the company portal in the browser. If available, test one approved alternative network such as guest Wi-Fi or mobile hotspot."
+                    : "Wi-Fi'yi kapatıp açın veya ağ kablosunu çıkarıp tekrar takın. Ardından tarayıcıdan şirket portalını deneyin. Mümkünse misafir Wi-Fi ya da mobil hotspot gibi onaylı alternatif bir ağda bir kez test edin.";
+            }
+
+            if (ContainsAny(body, "Task Manager", "safe mode", "add-ins", "GÃ¶rev", "gÃ¼venli mod"))
+            {
+                return en
+                    ? "Save your work, close the app normally, reopen it, and try the web version or a different browser if available. If it repeats, note the exact message and time for BT."
+                    : "Çalışmanızı kaydedin, uygulamayı normal şekilde kapatıp tekrar açın ve varsa web sürümünü ya da farklı bir tarayıcıyı deneyin. Sorun tekrarlarsa hata mesajını ve saatini BT için not edin.";
+            }
+
+            return body;
+        }
+
         private static string GetSecondStep(string category, bool en)
         {
             return category switch
             {
                 "printer" => en
-                    ? "Turn the printer off, unplug it for 60 seconds, restart the computer, then add the printer again from Windows printer settings."
-                    : "Yazıcıyı kapatın, fişini 60 saniye çıkarın, bilgisayarı yeniden başlatın ve yazıcıyı Windows yazıcı ayarlarından tekrar ekleyin.",
+                    ? "Turn the printer off, unplug it for 60 seconds, restart the computer, then select the correct printer in the print window and send one small test page."
+                    : "Yazıcıyı kapatın, fişini 60 saniye çıkarın, bilgisayarı yeniden başlatın, ardından yazdırma ekranında doğru yazıcıyı seçip küçük bir test sayfası gönderin.",
                 "internet" => en
-                    ? "Restart Wi-Fi or unplug/replug the network cable. Then open Command Prompt and run `ipconfig /flushdns`. After that, try the company portal again."
-                    : "Wi-Fi'yi kapatıp açın veya ağ kablosunu çıkarıp takın. Sonra Komut İstemi'nde `ipconfig /flushdns` çalıştırın ve şirket portalını tekrar deneyin.",
+                    ? "Restart Wi-Fi or unplug and reconnect the network cable. Then try the company portal in the browser. If available, test one approved alternative network."
+                    : "Wi-Fi'yi kapatıp açın veya ağ kablosunu çıkarıp takın. Ardından tarayıcıdan şirket portalını deneyin. Mümkünse onaylı alternatif bir ağda bir kez test edin.",
                 "password" => en
                     ? "Check Caps Lock, keyboard language, and Num Lock. If possible, type the password once in Notepad to confirm the keys are correct, then try again."
                     : "Caps Lock, klavye dili ve Num Lock durumunu kontrol edin. Mümkünse şifreyi önce Not Defteri'nde yazıp tuşların doğru çalıştığını görün, sonra tekrar deneyin.",
                 "software" => en
-                    ? "Close the app completely from Task Manager, reopen it, and test once in a different browser or the web version if it exists."
-                    : "Uygulamayı Görev Yöneticisi'nden tamamen kapatın, yeniden açın ve varsa web sürümünde ya da farklı tarayıcıda bir kez deneyin.",
+                    ? "Save your work, close the app normally, reopen it, and test once in a different browser or the web version if it exists."
+                    : "Çalışmanızı kaydedin, uygulamayı normal şekilde kapatıp yeniden açın ve varsa web sürümünde ya da farklı tarayıcıda bir kez deneyin.",
                 "hardware" => en
                     ? "Disconnect extra USB devices, restart the computer, and test only the affected device. This helps us see whether another device is causing the issue."
                     : "Ek USB cihazlarını çıkarın, bilgisayarı yeniden başlatın ve sadece sorunlu cihazı test edin. Böylece başka bir cihazın etkileyip etkilemediğini anlarız.",
@@ -181,8 +208,8 @@ namespace chatbot_proje.Services
             return category switch
             {
                 "printer" => en
-                    ? "Remove the printer from Windows, restart the Print Spooler service, then add the printer again. If you know the printer IP, add it by IP."
-                    : "Yazıcıyı Windows'tan kaldırın, Print Spooler hizmetini yeniden başlatın ve yazıcıyı tekrar ekleyin. Yazıcı IP adresini biliyorsanız IP ile ekleyin.",
+                    ? "Restart the printer, confirm the correct printer is selected, and send one small test page. If it stays missing, offline, or stuck, note the printer name and location so BT can check it safely."
+                    : "Yazıcıyı yeniden başlatın, doğru yazıcının seçili olduğunu kontrol edin ve küçük bir test sayfası gönderin. Yazıcı hâlâ görünmüyor, çevrimdışı kalıyor veya takılıyorsa yazıcı adı ve konumunu BT için not edin.",
                 "internet" => en
                     ? "Try one different network if available, such as mobile hotspot. If the issue disappears there, the office/home network is likely the source."
                     : "Mümkünse farklı bir ağ deneyin, örneğin mobil hotspot. Sorun orada yoksa kaynak büyük ihtimalle ofis/ev ağıdır.",
@@ -190,8 +217,8 @@ namespace chatbot_proje.Services
                     ? "Use the password reset page or ask a colleague to confirm whether the same system opens for them. This tells us if it is your account or the service."
                     : "Şifre sıfırlama sayfasını deneyin veya aynı sistemin bir iş arkadaşınızda açılıp açılmadığını kontrol edin. Böylece hesabınız mı servis mi anlarız.",
                 "software" => en
-                    ? "Restart the app in safe mode if it supports it, disable recent add-ins, and note the exact error message and time."
-                    : "Uygulama destekliyorsa güvenli modda açın, son eklentileri kapatın ve hata mesajı ile saatini not alın.",
+                    ? "Try the web version or a different browser if available, then note the exact error message, time, and the action that triggered it."
+                    : "Varsa web sürümünü ya da farklı bir tarayıcıyı deneyin. Sorun tekrarlarsa hata mesajını, saatini ve hatadan önce yaptığınız işlemi not alın.",
                 "hardware" => en
                     ? "Test the device on another computer if possible. If it fails there too, the device may need replacement."
                     : "Mümkünse cihazı başka bir bilgisayarda deneyin. Orada da çalışmıyorsa cihaz değişimi gerekebilir.",
@@ -211,6 +238,7 @@ namespace chatbot_proje.Services
                 if (ContainsAny(lower, "toner", "kartus", "soluk", "cizgi")) return ("printer", "printer_toner", 0.9);
                 if (ContainsAny(lower, "offline", "cevrimdisi", "hazir degil")) return ("printer", "printer_offline", 0.9);
                 if (ContainsAny(lower, "kuyruk", "bekliyor", "takildi", "takili")) return ("printer", "printer_queue", 0.9);
+                if (ContainsAny(lower, "cikti vermiyor", "basmiyor", "cikmiyor", "gelmiyor", "yazdirmiyor", "print etmiyor")) return ("printer", "printer_queue", 0.9);
                 if (ContainsAny(lower, "wifi", "kablosuz")) return ("printer", "printer_conn_wifi", 0.9);
                 if (ContainsAny(lower, "usb", "kablo")) return ("printer", "printer_conn_usb", 0.9);
                 return ("printer", null, 0.8);

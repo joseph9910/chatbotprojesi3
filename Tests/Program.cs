@@ -12,7 +12,9 @@ var tests = new (string Name, Action Test)[]
     ("NullAiAssistantService reports disabled and returns no response", TestAiFallback),
     ("Troubleshooting does not push ticket on first failed solution", TestNoTicketOnFirstFailedSolution),
     ("Troubleshooting recognizes Turkish printer paper jam as a direct solution", TestPrinterPaperJamDirectSolution),
+    ("Troubleshooting explains common causes before practical steps", TestCommonCauseGuidance),
     ("Troubleshooting escalates only after multiple attempts", TestTicketAfterMultipleFailedAttempts),
+    ("Troubleshooting keeps end-user steps corporate-safe", TestCorporateSafeTroubleshootingSteps),
     ("TicketDashboardService calculates admin metrics", TestTicketDashboardMetrics),
     ("OpenAiAssistantService calls Responses API and parses output text", TestOpenAiAssistantService),
     ("GeminiAssistantService calls generateContent and parses candidate text", TestGeminiAssistantService),
@@ -127,6 +129,58 @@ static void TestPrinterPaperJamDirectSolution()
     Assert(messagesWithAi[0].MessageType == "solution", "Known classic issues should prioritize rule-based fix over AI status.");
 }
 
+static void TestCommonCauseGuidance()
+{
+    var printerSession = new ChatSession
+    {
+        Language = "en",
+        CurrentNodeId = "printer_start",
+        SelectedCategory = "printer"
+    };
+    var printerText = TroubleshootingEngine.ProcessResponse("printer_queue", printerSession)
+        .First(message => message.MessageType == "solution")
+        .Text;
+
+    Assert(printerText.Contains("Likely causes", StringComparison.OrdinalIgnoreCase), "Printer guidance should explain likely causes.");
+    Assert(printerText.Contains("stuck job", StringComparison.OrdinalIgnoreCase), "Printer guidance should mention stuck print jobs.");
+    Assert(printerText.Contains("offline", StringComparison.OrdinalIgnoreCase), "Printer guidance should mention offline printers.");
+    Assert(printerText.Contains("connection", StringComparison.OrdinalIgnoreCase), "Printer guidance should mention connection problems.");
+
+    var wifiSession = new ChatSession
+    {
+        Language = "en",
+        CurrentNodeId = "internet_start",
+        SelectedCategory = "internet"
+    };
+    var wifiText = TroubleshootingEngine.ProcessResponse("internet_wifi", wifiSession)
+        .First(message => message.MessageType == "solution")
+        .Text;
+
+    Assert(wifiText.Contains("Likely causes", StringComparison.OrdinalIgnoreCase), "Wi-Fi guidance should explain likely causes.");
+    Assert(wifiText.Contains("signal", StringComparison.OrdinalIgnoreCase), "Wi-Fi guidance should mention signal or range.");
+    Assert(wifiText.Contains("portal", StringComparison.OrdinalIgnoreCase), "Wi-Fi guidance should guide the user to test a company portal.");
+
+    var outlookSession = new ChatSession
+    {
+        Language = "en",
+        CurrentNodeId = "software_start",
+        SelectedCategory = "software"
+    };
+    var outlookText = TroubleshootingEngine.ProcessResponse("software_outlook", outlookSession)
+        .First(message => message.MessageType == "solution")
+        .Text;
+
+    Assert(outlookText.Contains("Likely causes", StringComparison.OrdinalIgnoreCase), "Outlook guidance should explain likely causes.");
+    Assert(outlookText.Contains("Outlook Web", StringComparison.OrdinalIgnoreCase), "Outlook guidance should include a safe web-mail comparison.");
+    Assert(outlookText.Contains("profile", StringComparison.OrdinalIgnoreCase), "Outlook guidance should explain profile-related causes.");
+
+    var naturalPrinterMessages = SmartAnalyzerService.AnalyzeUserMessage("yazici cikti vermiyor", new ChatSession { Language = "tr" });
+    var naturalPrinterText = naturalPrinterMessages.FirstOrDefault(message => message.MessageType == "solution")?.Text ?? "";
+
+    Assert(!string.IsNullOrWhiteSpace(naturalPrinterText), "Common free-text printer wording should produce a practical solution.");
+    Assert(naturalPrinterText.Contains("Muhtemel nedenler", StringComparison.OrdinalIgnoreCase), "Turkish printer solution should explain likely causes.");
+}
+
 static void TestTicketAfterMultipleFailedAttempts()
 {
     var session = new ChatSession
@@ -144,6 +198,73 @@ static void TestTicketAfterMultipleFailedAttempts()
 
     Assert(escalationMessages.Any(message => message.MessageType == "ticket"), "Third failed attempt should escalate to ticket guidance.");
     Assert(options.Any(option => option.Value == "create_ticket"), "Escalation should offer ticket creation after multiple attempts.");
+}
+
+static void TestCorporateSafeTroubleshootingSteps()
+{
+    var unsafeTerms = new[]
+    {
+        "services.msc",
+        "System32",
+        "Print Spooler",
+        "Device Manager",
+        "Command Prompt",
+        "PowerShell",
+        "ipconfig",
+        "sfc /scannow",
+        "administrator",
+        "Event Viewer",
+        "registry",
+        "outlook /safe"
+    };
+
+    var directScenarios = new[]
+    {
+        ("printer", "printer_queue"),
+        ("printer", "printer_conn_usb"),
+        ("internet", "internet_eth"),
+        ("software", "software_outlook"),
+        ("software", "software_office"),
+        ("hardware", "hardware_display"),
+        ("hardware", "hardware_input")
+    };
+
+    foreach (var language in new[] { "en", "tr" })
+    {
+        foreach (var (category, response) in directScenarios)
+        {
+            var session = new ChatSession
+            {
+                Language = language,
+                CurrentNodeId = $"{category}_start",
+                SelectedCategory = category
+            };
+            var messages = TroubleshootingEngine.ProcessResponse(response, session);
+            AssertNoUnsafeTerms(messages, unsafeTerms, $"{language} {response}");
+        }
+    }
+
+    foreach (var language in new[] { "en", "tr" })
+    {
+        var errorSession = new ChatSession { Language = language };
+        AssertNoUnsafeTerms(
+            TroubleshootingEngine.ProcessInputMessage("software_error_detail", "access denied dll error", errorSession),
+            unsafeTerms,
+            $"{language} software_error_detail");
+
+        foreach (var category in new[] { "printer", "internet", "software" })
+        {
+            var session = new ChatSession
+            {
+                Language = language,
+                SelectedCategory = category,
+                LastSolutionCategory = category
+            };
+
+            AssertNoUnsafeTerms(SmartAnalyzerService.GetAlternativeSolution(session), unsafeTerms, $"{language} {category} second step");
+            AssertNoUnsafeTerms(SmartAnalyzerService.GetAlternativeSolution(session), unsafeTerms, $"{language} {category} third step");
+        }
+    }
 }
 
 static void TestTicketDashboardMetrics()
@@ -215,6 +336,7 @@ static void TestOpenAiAssistantService()
     Assert(handler.LastRequest.Headers.Authorization?.Scheme == "Bearer", "Service should use bearer auth.");
     Assert(handler.LastRequestBody.Contains("\"model\":\"gpt-test\""), "Service should send configured model.");
     Assert(handler.LastRequestBody.Contains("Senior BT destek uzman"), "Service should send IT support instructions.");
+    Assert(handler.LastRequestBody.Contains("services.msc"), "Service should forbid admin-only tools.");
 }
 
 static void TestGeminiAssistantService()
@@ -241,6 +363,7 @@ static void TestGeminiAssistantService()
     Assert(handler.LastRequest!.RequestUri!.AbsolutePath == "/v1beta/models/gemini-test:generateContent", "Gemini service should call generateContent.");
     Assert(handler.LastRequest.Headers.TryGetValues("x-goog-api-key", out var values) && values.Single() == "test-gemini-key", "Gemini service should send API key header.");
     Assert(handler.LastRequestBody.Contains("systemInstruction"), "Gemini service should send system instructions.");
+    Assert(handler.LastRequestBody.Contains("services.msc"), "Gemini service should forbid admin-only tools.");
 }
 
 static void TestComplexIssueUsesAiInsight()
@@ -329,6 +452,17 @@ static void Assert(bool condition, string message)
     if (!condition)
     {
         throw new InvalidOperationException(message);
+    }
+}
+
+static void AssertNoUnsafeTerms(IEnumerable<ChatMessage> messages, IEnumerable<string> unsafeTerms, string scenario)
+{
+    var combinedText = string.Join("\n", messages.Select(message => message.Text));
+    foreach (var unsafeTerm in unsafeTerms)
+    {
+        Assert(
+            !combinedText.Contains(unsafeTerm, StringComparison.OrdinalIgnoreCase),
+            $"{scenario} should not tell a corporate end user to use '{unsafeTerm}'.");
     }
 }
 

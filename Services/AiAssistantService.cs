@@ -52,7 +52,7 @@ namespace chatbot_proje.Services
                     JsonSerializer.Serialize(new
                     {
                         model = _model,
-                        instructions = BuildInstructions(language),
+                        instructions = BuildInstructions(language) + " " + BuildCorporateSafetyInstructions(),
                         input = message.Trim(),
                         max_output_tokens = 420,
                         text = new
@@ -82,11 +82,16 @@ namespace chatbot_proje.Services
             }
         }
 
+        private static string BuildCorporateSafetyInstructions()
+        {
+            return "Corporate safety rule: never tell an end user to open System32, services.msc, Registry, Device Manager, Event Viewer, Command Prompt, or PowerShell; never ask them to run commands, restart Windows services, install drivers/software, edit system folders, or run anything as administrator. If admin access is required, BT must handle it.";
+        }
+
         private static string BuildInstructions(string language)
         {
             if (language == "en")
             {
-                return "Act as a Senior IT support specialist with 5-10 years of experience. Answer end users in plain language. Do not use complex technical terms. Do not immediately suggest a ticket. Give 2-4 safe troubleshooting steps and ask for the result. Keep it concise.";
+                return "Act as a Senior IT support specialist with 5-10 years of experience. Answer corporate end users in plain language. Do not use complex technical terms. Do not immediately suggest a ticket. Give 2-4 safe troubleshooting steps and ask for the result. Never tell the user to open System32, services.msc, Registry, Device Manager, Event Viewer, Command Prompt, or PowerShell; never ask them to run commands, restart Windows services, install drivers/software, edit system folders, or run anything as administrator. If an admin action is needed, say BT should handle it and collect the error, device name, time, and screenshot. Keep it concise.";
             }
 
             return "Senior BT destek uzmanı gibi davran. 5-10 yıllık deneyimli bir servis masası uzmanı tonuyla yanıt ver. Son kullanıcıya basit, anlaşılır Türkçe kullan. Karmaşık teknik terimlerden kaçın. Hemen ticket önermeden 2-4 güvenli sorun giderme adımı ver ve sonucu sor. Kısa ve sakin yaz.";
@@ -176,7 +181,7 @@ namespace chatbot_proje.Services
                         {
                             parts = new[]
                             {
-                                new { text = BuildInstructions(language) }
+                                new { text = BuildInstructions(language) + " " + BuildCorporateSafetyInstructions() }
                             }
                         },
                         contents = new[]
@@ -218,10 +223,15 @@ namespace chatbot_proje.Services
         {
             if (language == "en")
             {
-                return "Act as a Senior IT support specialist with 5-10 years of experience. Use plain language for end users. Avoid complex technical terms. Do not immediately suggest a ticket. Give 2-4 safe steps and ask for the result.";
+                return "Act as a Senior IT support specialist with 5-10 years of experience. Use plain language for corporate end users. Avoid complex technical terms. Do not immediately suggest a ticket. Give 2-4 safe steps and ask for the result. Never tell the user to open System32, services.msc, Registry, Device Manager, Event Viewer, Command Prompt, or PowerShell; never ask them to run commands, restart Windows services, install drivers/software, edit system folders, or run anything as administrator. If an admin action is needed, say BT should handle it and collect the error, device name, time, and screenshot.";
             }
 
             return "Senior BT destek uzmanı gibi davran. 5-10 yıllık deneyimli servis masası uzmanı tonuyla yanıt ver. Son kullanıcıya basit Türkçe kullan. Karmaşık teknik terimlerden kaçın. Hemen ticket önermeden 2-4 güvenli adım ver ve sonucu sor.";
+        }
+
+        private static string BuildCorporateSafetyInstructions()
+        {
+            return "Corporate safety rule: never tell an end user to open System32, services.msc, Registry, Device Manager, Event Viewer, Command Prompt, or PowerShell; never ask them to run commands, restart Windows services, install drivers/software, edit system folders, or run anything as administrator. If admin access is required, BT must handle it.";
         }
 
         private static string? ExtractCandidateText(string json)
